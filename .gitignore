@@ -1,0 +1,10 @@
+build/
+.DS_Store
+managed_components/
+.pio/
+.vscode/
+sdkconfig
+sdkconfig.old
+dependencies.lock
+*.wav
+__pycache__/
