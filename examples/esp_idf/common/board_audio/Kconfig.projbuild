@@ -1,0 +1,30 @@
+menu "Example board"
+
+    choice BOARD_AUDIO
+        prompt "Board"
+        default BOARD_P4_NANO if IDF_TARGET_ESP32P4
+        default BOARD_FREENOVE_S3
+        config BOARD_P4_NANO
+            bool "Waveshare ESP32-P4-NANO"
+            depends on IDF_TARGET_ESP32P4
+        config BOARD_FREENOVE_S3
+            bool "Freenove ESP32-S3 Display 2.8 inch, capacitive touch (FNK0104B)"
+            depends on IDF_TARGET_ESP32S3
+        config BOARD_I2S_DAC
+            bool "An I2S amplifier such as the MAX98357A"
+    endchoice
+
+    config BOARD_I2S_BCLK
+        int "BCLK GPIO"
+        depends on BOARD_I2S_DAC
+        default 4
+    config BOARD_I2S_WS
+        int "LRCLK (WS) GPIO"
+        depends on BOARD_I2S_DAC
+        default 5
+    config BOARD_I2S_DOUT
+        int "Data GPIO, to DIN of the amplifier"
+        depends on BOARD_I2S_DAC
+        default 6
+
+endmenu
