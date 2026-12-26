@@ -113,7 +113,8 @@ Matrix VoiceReference::stack(const std::string &name, Matrix h, int loops) const
   for (int t = 0; t < 2 * loops; t++) {
     const std::string block = t % 2 ? ".1" : ".0"; const Matrix &dw = w_.at(name + ".dw" + block);
     const int dl = 1 << (t / 2 % 3);
-    Matrix r = h, y(h.size());
+    Matrix r = h, y = h;
+    std::fill(y.begin(), y.end(), 0.f);
     normalize(r, D);
     for (int i = 0; i < n * D; i++) r[i] = r[i] * g[t * D + i % D] + b[t * D + i % D];
     for (int i = 0; i < n; i++) for (int k = 0; k < 7; k++) { const int s = i + (k - 3) * dl; if (s >= 0 && s < n) for (int j = 0; j < D; j++) y[i * D + j] += r[s * D + j] * dw[j * 7 + k]; }

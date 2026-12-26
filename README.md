@@ -86,7 +86,7 @@ ESP32（無印）、C3、C6 などは対象外です。ESP32-S3 で PSRAM のな
 
 ### Arduino IDE
 
-[Releases か Code → Download ZIP](https://github.com/kyoro/mame-tts-esp32) を「スケッチ → ライブラリをインクルード → .ZIP形式のライブラリをインストール」で入れます。Tools で次を選んでください。
+[Code → Download ZIP](https://github.com/kyoro/mame-tts-esp32) を「スケッチ → ライブラリをインクルード → .ZIP形式のライブラリをインストール」で入れます。Tools で次を選んでください。
 
 - Partition Scheme: **Huge APP**（モデルを含めて約 1.1 MB になります）
 - PSRAM: ボードにあれば有効（FNK0104B は **OPI PSRAM**）
