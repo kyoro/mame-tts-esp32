@@ -9,7 +9,7 @@
 #include <vector>
 
 inline int failures = 0, checks = 0;
-#define CHECK(c, ...) do { checks++; if (!(c)) { failures++; printf("FAIL %s:%d %s ", __FILE__, __LINE__, #c); printf("" __VA_ARGS__); printf("\n"); } } while (0)
+#define CHECK(c, ...) do { checks++; if (!(c)) { failures++; printf("FAIL %s:%d %s", __FILE__, __LINE__, #c); printf(" " __VA_ARGS__); printf("\n"); } } while (0)
 inline int report(const char *name) { printf("%s: %d checks, %d failures\n", name, checks, failures); return failures ? 1 : 0; }
 
 inline std::vector<uint8_t> read_file(const std::string &path) {
