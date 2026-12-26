@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 — 2026-12-26
+## 1.0.0 — 2026-12-26
 
 First public release: a C++ port of mame-tts at commit
 `df103c0fbfa4c4c5faf68404fb35f94f49831b5c` for ESP32-S3 and ESP32-P4.

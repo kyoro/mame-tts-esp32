@@ -23,7 +23,7 @@ build/test_voice models /tmp/ref/*.mtf
 tools/compare_upstream.sh ../mame-tts build/dump_text /tmp/text       # 3000 lines; more: add a number
 ```
 
-Results of 0.1.0:
+Results for 1.0.0, taken before the version number was set:
 
 - **Text.** 18,281 lines, 9 differ, and none of 280 longer texts. In a build with 23 bit activations none differ, so the cause is rounding, not the rules.
 - **Voice.** 60 results: durations moved by 1 frame in total over 2,336 symbols; the vocoder alone 53.7 dB; end to end at least 26 dB, because small differences in pitch move the phase.

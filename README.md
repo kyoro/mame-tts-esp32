@@ -4,6 +4,11 @@ ESP32-S3 と ESP32-P4 の中だけで動く、日本語・英語の音声合成�
 
 [English](README.en.md) | [Arduino リファレンス](docs/arduino.md) | [性能](docs/bench.md) | [しくみ](docs/architecture.md) | [移植の記録](docs/porting.md) | [クレジット](NOTICE)
 
+<p align="center">
+  <a href="https://github.com/kyoro/mame-tts-esp32/blob/media/demo.mp4"><img src="https://raw.githubusercontent.com/kyoro/mame-tts-esp32/media/demo.webp" alt="デモ動画：ESP32-P4 と ESP32-S3 が日本語と英語を話す様子" width="480"></a><br>
+  <a href="https://github.com/kyoro/mame-tts-esp32/blob/media/demo.mp4"><b>▶ 音声付きで見る（42秒）</b></a>
+</p>
+
 ```cpp
 #include <MameTTS.h>
 #include <MameTTS_Boards.h>

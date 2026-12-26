@@ -1,6 +1,6 @@
 # Performance
 
-Measured on 2026-12-26 with [examples/esp_idf/benchmark](../examples/esp_idf/benchmark), version 0.1.0, ESP-IDF v5.5.7, `-O2`. No audio output: the samples go to a function that only computes a checksum.
+Measured on 2026-12-26 with [examples/esp_idf/benchmark](../examples/esp_idf/benchmark), before the version was set to 1.0.0, ESP-IDF v5.5.7, `-O2`. No audio output: the samples go to a function that only computes a checksum.
 
 - **First sample**: from the call to the first call of the write function. What a speaker adds (the 120 ms the player collects, the DMA buffer, silence at the start of the speech) is not included.
 - **RTF**: computing time divided by the length of the speech.

@@ -1,6 +1,6 @@
 # Arduino リファレンス
 
-`MameTTS` クラスと、ボード用の補助関数の一覧です。対象はバージョン 0.1.0、ESP32-S3 と ESP32-P4 です。
+`MameTTS` クラスと、ボード用の補助関数の一覧です。対象はバージョン 1.0.0、ESP32-S3 と ESP32-P4 です。
 
 [README](../README.md) | [サンプル](../examples) | C の API は [mame_tts.h](../src/mame_tts.h)
 
