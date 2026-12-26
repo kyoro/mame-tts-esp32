@@ -1,0 +1,14 @@
+{
+  "name": "mame-tts-esp32",
+  "version": "0.1.0",
+  "description": "Japanese and English text to speech that runs on the ESP32-S3 and ESP32-P4 alone. An unofficial C++ port of mame-tts.",
+  "keywords": ["tts", "speech", "japanese", "english", "audio", "i2s"],
+  "repository": { "type": "git", "url": "https://github.com/kyoro/mame-tts-esp32.git" },
+  "authors": [{ "name": "Kyosuke Inoue", "url": "https://github.com/kyoro" }],
+  "license": "Apache-2.0",
+  "frameworks": ["arduino", "espidf"],
+  "platforms": "espressif32",
+  "headers": "MameTTS.h",
+  "build": { "srcDir": "src", "includeDir": "src" },
+  "export": { "exclude": ["tests", "reference", "tools", ".github"] }
+}

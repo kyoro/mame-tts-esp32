@@ -44,7 +44,7 @@ esp_err_t start_codec(int volume) {
       {0x03, 0x10}, {0x04, 0x10}, {0x05, 0x00}, {0x06, 0x03}, {0x07, 0x00}, {0x08, 0xff},
       {0x09, 0x0c}, {0x0a, 0x0c},                                      // I2S, 16 bit
       {0x0d, 0x01}, {0x0e, 0x02}, {0x12, 0x00}, {0x13, 0x10},          // analog power, DAC to the output driver
-      {0x37, 0x08},                                                    // no equalizer
+      {0x31, 0x00}, {0x37, 0x08},                                      // not muted (a reset keeps the old setting), no equalizer
   };
   for (const auto &r : kSetup) ESP_RETURN_ON_ERROR(set(r[0], r[1]), TAG, "ES8311");
   return board_audio_set_volume(volume);
