@@ -8,3 +8,5 @@ sdkconfig.old
 dependencies.lock
 *.wav
 __pycache__/
+*.ino.cpp
+build-*/

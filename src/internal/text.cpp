@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+#include "optimize.h"
 #include "text.h"
 #include "unicode_data.inc"
 

@@ -22,8 +22,11 @@ void setup() {
 }
 
 String line;
+bool speaking = false;
 
 void loop() {
+  if (speaking && !tts.busy()) Serial.printf("done, first sample after %.0f ms\n", tts.stats().first_audio_us / 1e3);
+  speaking = tts.busy();
   while (Serial.available()) {
     const char c = Serial.read();
     if (c != '\n' && c != '\r') { line += c; continue; }

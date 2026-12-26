@@ -20,7 +20,8 @@ void setup() {
 
 void show(const char *what, const char *text) {
   Serial.println(what);
-  tts.say(text);  // takes the settings of this moment along
+  tts.say(text);  // takes the settings of this moment along, so wait() is only for the display
+  tts.wait();
 }
 
 void loop() {
@@ -40,6 +41,5 @@ void loop() {
   tts.setIntonation(1);
   tts.setVolume(0.3f);     show("volume 0.3", "ちいさな声です。");
   tts.setVolume(1);
-  tts.wait();
   delay(3000);
 }

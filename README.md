@@ -1,0 +1,217 @@
+# mame-tts-esp32
+
+ESP32-S3 と ESP32-P4 の中だけで動く、日本語・英語の音声合成ライブラリです。漢字かな交じり文をそのまま渡すと、ネットワークなしで、実時間より速く 24 kHz の音声を作ります。
+
+[English](README.en.md) | [性能](docs/bench.md) | [しくみ](docs/architecture.md) | [移植の記録](docs/porting.md) | [クレジット](NOTICE)
+
+```cpp
+#include <MameTTS.h>
+#include <MameTTS_Boards.h>
+
+I2SClass i2s;
+MameTTS tts;
+
+void setup() {
+  mameBeginAudio(i2s, MameBoard{4, 5, 6});   // MAX98357A などの BCLK, LRCLK, DIN
+  tts.begin();
+  tts.attach(i2s, 2);
+  tts.say("こんにちは。豆のように小さな、音声合成です。");   // すぐに戻り、裏で話します
+}
+
+void loop() {}
+```
+
+> [mame-tts](https://github.com/shunmoridev/mame-tts)（shunmoridev さん作、Apache-2.0）を C++ に移植した**非公式の派生版**です。mame-tts、chibi-tts、その他の関係プロジェクトの作者が作成・承認・サポートするものではありません。移植版の不具合は、上流ではなくこのリポジトリの Issue へお願いします。
+
+## できること
+
+- 漢字、数字、日付、時刻、英単語を含む文の読み上げ。読みとアクセントは端末上のモデルが推定します
+- 4つの声（`yamato` `mio` `heart` `michael`）、速さ、高さ、抑揚、音量
+- アクセント付きの仮名での指定（`ハシ'ノ/ハシデ`）、単語の読みの登録
+- 文を順に合成しながら再生。待ち行列、途中停止、口パクや字幕のためのコールバック
+- ESP-IDF と Arduino（PlatformIO も）。C と C++ の API。外部ライブラリへの依存なし
+- モデルは合わせて 562 KB。ファームウェアに埋め込むので、ファイルシステムは不要です
+
+## 性能
+
+実機で測った中央値です。10回測定、ESP-IDF v5.5.7、オーディオ出力なし。条件と全結果は [docs/bench.md](docs/bench.md) にあります。
+
+| | ESP32-P4 400 MHz | ESP32-S3 240 MHz |
+|---|---:|---:|
+| RTF（1未満なら実時間より速い） | 0.30〜0.39 | 0.54〜0.66 |
+| 最初のサンプルが出るまで | 92〜134 ms | 158〜221 ms |
+| 使用RAM（最大） | 269 KB | 269 KB |
+
+RAM は内蔵RAMだけでも足ります（低メモリ設定で最大 258 KB）。PSRAM があると、モデルを写して速く読みます。
+
+Arduino でもほぼ同じ速さですが、少し遅くなります。例として「こんにちは。Hello!」（1.87 秒）の RTF は P4 で 0.36、S3 で 0.65 でした。
+
+### 向いている用途
+
+- 通知、案内、時計、天気やセンサー値の読み上げ。**文がその場で変わる**もの
+- ネットワークを使えない、または使いたくない機器。文を外に送らないので、内容が端末の外に出ません
+- 小さなロボットやキャラクター。文ごとのコールバックで口や字幕を動かせます
+- LLM などの返答を、届いた文から順に話すこと。最初の音までが短く、待ち行列に足していけます
+- 画面を見られない場面の補助や、電子工作・教材
+
+### 向いていない用途
+
+- 決まった文だけを話すもの。録音した音声を再生するほうが、音質も良く、軽く済みます
+- 朗読や動画のナレーションなど、自然さが第一のもの。モデルは合計 562 KB と小さく、音質と読みの正確さには限界があります
+- 人名、地名、薬の名前など、**読み間違いが許されない**案内。使う場合は `addWord()` か仮名で読みを指定し、必ず聞いて確かめてください
+- 警報など、人の安全を音声だけに頼るもの
+- S3 で、重い処理と同時に使うもの。合成中は1コアの 55〜75% ほどを使い、PSRAM ありの設定で空く内蔵RAMは約 85 KB（ベンチマーク時）です。Wi-Fi や画面と組み合わせるなら P4 のほうが余裕があります
+
+### 移植で工夫したこと
+
+最初に動いた版は、S3 で RTF 1.015 と実時間に間に合いませんでした。0.564 まで縮めた手順と、失敗も含めた記録を [docs/porting.md](docs/porting.md) にまとめています。
+
+- 行列積と4ビット重みの展開を、S3 と P4 それぞれのベクトル命令で書きました。積和は C 版の約 38 倍で、結果は1ビットも変わりません
+- S3 を遅くしていた主因は、行列ではなく乱数の表の参照でした。実機でのサイクル計測で見つけました
+- 上流の中間値と波形を基準に、どこで差が出るかを切り分けながら移植しました
+- 必要な行だけを残して計算するので、文が長くなっても波形用のRAMは増えません
+
+## 対応する環境
+
+| | 確認したこと |
+|---|---|
+| Waveshare ESP32-P4-NANO（rev 3.2） | 実機で合成、スピーカー再生 |
+| Freenove ESP32-S3 Display 2.8" タッチ版（FNK0104B、PSRAM 8 MB） | 実機で合成、スピーカー再生 |
+| ESP-IDF 5.5.7 | ビルドと実機 |
+| Arduino core 3.3（pioarduino 55.03.312-1） | ビルドと実機。内訳は[サンプル](#サンプル) |
+
+ESP32（無印）、C3、C6 などは対象外です。ESP32-S3 で PSRAM のないモジュールは、PSRAM を使わない設定で動くことまでを確認しています。
+
+## 使い方
+
+### Arduino IDE
+
+[Releases か Code → Download ZIP](https://github.com/kyoro/mame-tts-esp32) を「スケッチ → ライブラリをインクルード → .ZIP形式のライブラリをインストール」で入れます。Tools で次を選んでください。
+
+- Partition Scheme: **Huge APP**（モデルを含めて約 1.1 MB になります）
+- PSRAM: ボードにあれば有効（FNK0104B は **OPI PSRAM**）
+
+### PlatformIO
+
+```ini
+[env:s3]
+platform = https://github.com/pioarduino/platform-espressif32/releases/download/55.03.312-1/platform-espressif32.zip
+framework = arduino
+board = esp32-s3-devkitc-1
+board_build.partitions = huge_app.csv
+lib_deps = https://github.com/kyoro/mame-tts-esp32.git
+```
+
+このリポジトリのサンプルは、そのままビルドできます。
+
+```sh
+PLATFORMIO_SRC_DIR=SerialSpeaker pio run -d examples -e s3 -t upload -t monitor   # P4 は -e p4
+```
+
+### ESP-IDF
+
+`main/idf_component.yml` に加えます。
+
+```yaml
+dependencies:
+  mame-tts-esp32:
+    git: https://github.com/kyoro/mame-tts-esp32.git
+```
+
+```c
+#include "mame_tts.h"
+
+static bool play(void *user, const int16_t *pcm, size_t samples) { /* 24 kHz モノラル */ return true; }
+
+const mame_tts_config_t config = MAME_TTS_CONFIG_DEFAULT();
+mame_tts_t *tts;
+mame_tts_create(&config, &tts);
+mame_tts_speak(tts, "こんにちは。", NULL, play, NULL);
+```
+
+`mame_tts_speak()` を呼ぶタスクのスタックは 10 KB 以上にしてください。裏で話す場合は [`mame_tts_player.h`](src/mame_tts_player.h) を使います。`-O2`（`CONFIG_COMPILER_OPTIMIZATION_PERF`）をお勧めします。
+
+## サンプル
+
+| Arduino | 内容 | 確認 |
+|---|---|---|
+| [Speak](examples/Speak) | いちばん小さな例 | P4 実機（音も照合） |
+| [SerialSpeaker](examples/SerialSpeaker) | シリアルモニターに打った文を話す | S3・P4 実機 |
+| [Voices](examples/Voices) | 声、速さ、高さ、抑揚、音量 | S3 実機 |
+| [KanaAndWords](examples/KanaAndWords) | 読みの確認、アクセントの指定、単語の登録 | P4 実機 |
+| [TalkingClock](examples/TalkingClock) | 時刻を話す時計 | S3 実機 |
+| [TouchDisplay](examples/TouchDisplay) | タッチで話す顔。口パクと字幕（FNK0104B、LovyanGFX） | S3 実機。タッチ操作そのものは未確認 |
+| [WebSpeaker](examples/WebSpeaker) | ブラウザや curl から話させる | ビルドのみ |
+| [NoSpeaker](examples/NoSpeaker) | スピーカーなしで波形を受け取り、速度を測る | S3・P4 実機 |
+
+<img src="docs/images/touch-display.png" alt="TouchDisplay の画面。顔、字幕、4つのボタン" width="180">
+
+「実機」は、動作ログで発話の完了まで見たことを指します。スピーカーの音をマイクで録って波形と照合したのは、P4（ESP-IDF と Arduino）と S3（ESP-IDF）です。
+
+| ESP-IDF | 内容 | 確認 |
+|---|---|---|
+| [speak](examples/esp_idf/speak) | C での最小の例 | P4 実機 |
+| [serial_speaker](examples/esp_idf/serial_speaker) | 声や読みをコマンドで変えられる対話式 | P4 実機、S3 はビルドのみ |
+| [benchmark](examples/esp_idf/benchmark) | docs/bench.md の測定 | S3・P4 実機 |
+
+## 読みとアクセントを直す
+
+文脈から読みを推定するので、人名や珍しい語は間違えることがあります。
+
+```cpp
+tts.reading("橋の端で、箸を拾った。");     // アクセント付きの仮名を返す
+tts.sayKana("ハシ'ノ/ハシデ、ハ'シヲ/ヒロッタ。");
+tts.addWord("豆音声", "マメオ'ンセー");
+```
+
+`'` の直後で音が下がり、`/` で句が分かれます。長音は `ー`、助詞は発音どおり（ワ、エ、オ）に書きます。
+
+## 上流との一致
+
+- 読み・アクセント・音素: 18,281行を上流の JavaScript 版と比べ、9行が異なりました。差は、中間値を16ビットに丸めるために僅差の候補が入れ替わったものです
+- 音声: 上流と同じ乱数を与えて比べ、終端まで通した波形の SN 比は 26 dB 以上です。音量の正規化はしません（上流の `stream()` と同じ）
+- S3 と P4 のベクトル命令は、C 版と同じ値になることを実機で確認しています
+
+詳しくは [docs/architecture.md](docs/architecture.md) と [docs/testing.md](docs/testing.md)。
+
+## 制限
+
+- 読み・発音の限界は上流と同じです。同形異音語、人名、英語の一部の略語などを誤ることがあります
+- 調声用の `plan()` に当たる JSON 風の編集はありません。`mame_tts_speak_symbols()` で音素ごとの長さと高さを指定できます
+- 1つのエンジンは一度に1つの文章だけを扱います
+
+## ライセンス
+
+[Apache License 2.0](LICENSE)。Copyright 2026 Kyosuke Inoue。
+
+再配布するときは、`LICENSE`、`NOTICE`、`LICENSES/` を一緒に渡してください。モデルを埋め込んだファームウェアや製品の配布も同じです。
+
+### モデルの出所
+
+モデル3つは mame-tts のファイルを**変更せずに**使っています。日本語の声は chibi-tts から知識蒸留したもので、chibi-tts の声は [Irodori-TTS v4.1-Small](https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small)（MIT）の合成音声で学習されています。mame-tts によれば、Irodori-TTS のモデルカードは、学習元の音声の内訳を公開していません。商用利用を検討する場合は、このことも考慮して、利用者自身で判断してください。詳細は [docs/DATA.md](docs/DATA.md)。
+
+### 責任ある利用のお願い
+
+mame-tts と同じく、次の利用は控えてください。
+
+- 本人の明確な同意を得ない、実在人物の声の模倣やなりすまし
+- 欺瞞を目的としたディープフェイクの生成
+- 合成音声を用いた偽情報の拡散
+
+意図せず実在の人の声に似る可能性もあります。これはお願いであり、Apache License 2.0 に条件を加えるものではありません。
+
+## 謝辞
+
+次のプロジェクトの成果の上に成り立っています。作者の皆さんに感謝します。
+
+- [mame-tts](https://github.com/shunmoridev/mame-tts) — 移植元。モデルとアルゴリズムのすべて
+- [chibi-tts](https://github.com/simulacra-inc/chibi-tts) — 音響モデルの教師とボコーダー
+- [tiny-voca](https://github.com/n4ze3m/tiny-voca) — chibi-tts の出発点となった英語TTS
+- [chibi-yomi](https://huggingface.co/simulacra-inc/chibi-yomi) — 英単語の片仮名読みの学習データ
+- [Haqumei](https://github.com/o24s/haqumei) — 読みとアクセントの教師
+- [Irodori-TTS](https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small) — chibi-tts の日本語音声の源
+- [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) — 英語音声の教師
+- [CMUdict](https://github.com/cmusphinx/cmudict)、[mecab-ipadic](https://github.com/taku910/mecab/tree/master/mecab-ipadic) — 発音と読みの辞書
+- [LovyanGFX](https://github.com/lovyan03/LovyanGFX)、[pioarduino](https://github.com/pioarduino/platform-espressif32)、[ESP-IDF](https://github.com/espressif/esp-idf) — サンプルと開発環境
+
+関連: [chibi-tts for ESP32](https://github.com/Corvelis/chibi-tts-esp32) は、chibi-tts を別の方法で小さくした ESP32 向けの実装です。

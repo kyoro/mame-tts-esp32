@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Ported from src/english.js of mame-tts (Copyright 2026 shunmoridev, Apache-2.0).
 // Each regular expression there is a loop here, in the same order.
+#include "optimize.h"
 #include "english.h"
 #include <algorithm>
 #include "english_words.inc"

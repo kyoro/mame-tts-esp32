@@ -1,0 +1,76 @@
+# mame-tts-esp32
+
+Japanese and English text to speech that runs entirely on an ESP32-S3 or ESP32-P4. Give it ordinary Japanese text, kanji and numbers included, and it makes 24 kHz speech faster than real time, without a network.
+
+[日本語](README.md) | [Performance](docs/bench.md) | [How it works](docs/architecture.md) | [Credits](NOTICE)
+
+> An **unofficial port** to C++ of [mame-tts](https://github.com/shunmoridev/mame-tts) by shunmoridev (Apache-2.0). It is not made, endorsed or supported by the authors of mame-tts, chibi-tts or any other project named here. Please report problems of the port here, not there.
+
+```cpp
+#include <MameTTS.h>
+#include <MameTTS_Boards.h>
+
+I2SClass i2s;
+MameTTS tts;
+
+void setup() {
+  mameBeginAudio(i2s, MameBoard{4, 5, 6});   // BCLK, LRCLK, DIN of a MAX98357A or similar
+  tts.begin();
+  tts.attach(i2s, 2);
+  tts.say("Hello! こんにちは。");             // returns at once and speaks in the background
+}
+
+void loop() {}
+```
+
+- Four voices (`yamato`, `mio`, `heart`, `michael`), speed, pitch, intonation, volume
+- Readings and accents are estimated on the chip; write them by hand (`ハシ'ノ/ハシデ`) or add words when it is wrong
+- Speaks while it computes; queue, stop, and a callback per sentence for subtitles and lip sync
+- ESP-IDF and Arduino (and PlatformIO), C and C++, no other libraries
+- 562 KB of models, linked into the firmware
+
+Medians measured on the boards (10 runs, ESP-IDF v5.5.7, no audio output; [details](docs/bench.md)):
+
+| | ESP32-P4 400 MHz | ESP32-S3 240 MHz |
+|---|---:|---:|
+| Real-time factor (below 1 is faster than real time) | 0.30–0.39 | 0.54–0.66 |
+| Until the first sample | 92–134 ms | 158–221 ms |
+| Peak RAM | 269 KB | 269 KB |
+
+Internal RAM is enough (258 KB at most with the low memory setting). With PSRAM, the models are copied there to be read faster.
+
+**Good for** notifications, clocks, sensor values, small robots and characters, devices without a network, and speaking replies sentence by sentence as they arrive: anything where the text changes on the spot and should not leave the device.
+
+**Not good for** a fixed set of sentences (play recordings instead), narration where natural sound comes first, names or medicines that must never be misread (give the reading yourself and listen to it), or alarms that people's safety depends on. On the ESP32-S3, speaking takes 55 to 75 % of one core and most of the internal RAM; with Wi-Fi and a display the ESP32-P4 leaves more room.
+
+**What the port took.** The first version that ran needed 1.015 of real time on the ESP32-S3, too slow. Vector code for unpacking the 4 bit weights, a table lookup in the noise generator that had cost about 1000 cycles each time, and copying the models to PSRAM brought it to 0.564. Matrix products are about 38 times as fast as in C, with exactly the same results. The [porting notes](docs/porting.md) (Japanese) tell the whole story, with the failures.
+
+## Install
+
+- **Arduino IDE**: download the repository as ZIP and add it as a library. Partition Scheme: Huge APP. Enable PSRAM if the board has it.
+- **PlatformIO**: `lib_deps = https://github.com/kyoro/mame-tts-esp32.git`, with [pioarduino](https://github.com/pioarduino/platform-espressif32) and `board_build.partitions = huge_app.csv`. See [examples/platformio.ini](examples/platformio.ini).
+- **ESP-IDF** 5.3 or later (tested: 5.5.7), in `main/idf_component.yml`:
+
+```yaml
+dependencies:
+  mame-tts-esp32:
+    git: https://github.com/kyoro/mame-tts-esp32.git
+```
+
+The API is documented in [mame_tts.h](src/mame_tts.h) (C), [mame_tts_player.h](src/mame_tts_player.h) (background playback) and [MameTTS.h](src/MameTTS.h) (C++). The examples, and which of them were run on a board, are listed in the [Japanese README](README.md#サンプル).
+
+## Agreement with mame-tts
+
+Of 18,281 lines of text, 9 get other symbols than from the JavaScript original, all because activations are rounded to 16 bits and two candidates were almost equal. With the same random numbers, the samples agree to 26 dB or better from end to end. See [testing](docs/testing.md).
+
+## License
+
+[Apache License 2.0](LICENSE), Copyright 2026 Kyosuke Inoue. Pass on `LICENSE`, `NOTICE` and `LICENSES/` when you redistribute this, also inside firmware or a product.
+
+**Where the models come from.** The three model files are unmodified copies from mame-tts. The Japanese voices were distilled from chibi-tts, which learned from synthetic speech of [Irodori-TTS v4.1-Small](https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small) (MIT). According to mame-tts, the model card of Irodori-TTS does not say in detail which recordings it was trained on. Take this into account if you plan commercial use, and decide for yourself. More in [docs/DATA.md](docs/DATA.md).
+
+**Responsible use.** Like mame-tts, we ask you not to imitate or impersonate real people without their clear consent, not to make deepfakes meant to deceive, and not to spread disinformation with synthetic speech. A voice may resemble a real person by accident. This is a request, not an additional license condition.
+
+## Thanks
+
+[mame-tts](https://github.com/shunmoridev/mame-tts), [chibi-tts](https://github.com/simulacra-inc/chibi-tts), [tiny-voca](https://github.com/n4ze3m/tiny-voca), [chibi-yomi](https://huggingface.co/simulacra-inc/chibi-yomi), [Haqumei](https://github.com/o24s/haqumei), [Irodori-TTS](https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small), [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), [CMUdict](https://github.com/cmusphinx/cmudict), [mecab-ipadic](https://github.com/taku910/mecab/tree/master/mecab-ipadic), [LovyanGFX](https://github.com/lovyan03/LovyanGFX), [pioarduino](https://github.com/pioarduino/platform-espressif32) and [ESP-IDF](https://github.com/espressif/esp-idf). [NOTICE](NOTICE) says what each of them contributed.

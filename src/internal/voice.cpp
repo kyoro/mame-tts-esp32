@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+#include "optimize.h"
 #include "voice.h"
 #include <algorithm>
 #include <math.h>

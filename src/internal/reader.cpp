@@ -2,6 +2,7 @@
 // Ported from src/chibi-tts-looped-cnn.js of mame-tts (Copyright 2026 shunmoridev,
 // Apache-2.0). The phonemes and the rules for whispered vowels come from chibi-tts
 // (Copyright 2026 Sakasegawa, Apache-2.0).
+#include "optimize.h"
 #include "reader.h"
 #include <algorithm>
 
@@ -20,8 +21,8 @@ struct Sound { uint8_t consonant, vowel; };  // consonant 0: none; vowel 0: none
 
 /// One kana.
 struct Ones {
-  Sound v[92];
-  constexpr Ones() : v() {
+  Sound v[92] = {};
+  constexpr Ones() {
     const struct { char16_t kana[6]; uint8_t c; } rows[] = {
         {u"アイウエオ", 0}, {u"カキクケコ", id("k")}, {u"ガギグゲゴ", id("g")}, {u"サ_スセソ", id("s")}, {u"ザ_ズゼゾ", id("z")}, {u"タ__テト", id("t")}, {u"ダ__デド", id("d")}, {u"ナニヌネノ", id("n")}, {u"ハヒ_ヘホ", id("h")}, {u"バビブベボ", id("b")},
         {u"パピプペポ", id("p")}, {u"マミムメモ", id("m")}, {u"ヤ_ユ_ヨ", id("y")}, {u"ラリルレロ", id("r")}, {u"ワ____", id("w")}, {u"ヷヸヴヹヺ", id("v")}, {u"ァィゥェォ", 0}, {u"ャ_ュ_ョ", id("y")}, {u"ヮ____", id("w")}, {u"_シ___", id("sh")}, {u"_ジ___", id("j")},

@@ -126,7 +126,7 @@ void loop() {
     if (now == pressed[i]) continue;
     pressed[i] = now;
     drawButton(i);
-    if (now) { tts.stop(); tts.setVoice(buttons[i].voice); tts.say(buttons[i].text); }
+    if (now) { Serial.println(buttons[i].text); tts.stop(); tts.setVoice(buttons[i].voice); tts.say(buttons[i].text); }
   }
   if (changed) { changed = false; drawSentence(); }
   if (!tts.busy()) meter.level = 0;

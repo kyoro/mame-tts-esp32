@@ -1,0 +1,3 @@
+822d872f044e4539c97d127acd390b8d7fd147b4519e24acf532dbe7c31d44df  chibi-tts-looped-cnn.bin
+2747cdcea5d39ffd50a0305d5c3ddc6adef1d69d56a05264c1bce63aef37bc5a  english.bin
+b2e9f8dc40592dbf43c9857792a651c7f029acb1b11437a34b046595280f6da2  mame-yomi.bin

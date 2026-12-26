@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+#include "internal/optimize.h"
 #include "mame_tts.h"
 #include <atomic>
 #include <math.h>

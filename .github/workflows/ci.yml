@@ -1,0 +1,139 @@
+name: CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host:
+    name: Tests (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: gcc, cc: gcc, cxx: g++, sanitize: 'OFF'}
+          - {name: clang, cc: clang, cxx: clang++, sanitize: 'OFF'}
+          - {name: sanitizers, cc: clang, cxx: clang++, sanitize: 'ON'}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Models are the original files, and the C arrays hold the same
+        run: |
+          (cd models && sha256sum -c SHA256SUMS.txt)
+          python3 tools/embed_models.py && git diff --exit-code
+      - name: One version everywhere
+        run: |
+          v=$(python3 -c "import json; print(json.load(open('library.json'))['version'])")
+          grep -qx "version=$v" library.properties
+          grep -qx "version: \"$v\"" idf_component.yml
+          grep -q "MAME_TTS_VERSION \"$v\"" src/mame_tts.h
+          grep -q "^## $v " CHANGELOG.md
+          if [ "$GITHUB_REF_TYPE" = tag ]; then test "$GITHUB_REF_NAME" = "v$v"; fi
+      - run: cmake -B build -DMAME_TTS_SANITIZE=${{ matrix.sanitize }} -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+      - run: cmake --build build -j4
+      - run: ctest --test-dir build -j4 --output-on-failure
+
+  upstream:
+    name: Same as mame-tts
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: shunmoridev/mame-tts
+          ref: df103c0fbfa4c4c5faf68404fb35f94f49831b5c
+          path: build/upstream
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: cmake -B build/host && cmake --build build/host -j4
+      - name: Voice
+        run: |
+          node tools/export_reference.mjs build/upstream voice build/ref
+          build/host/test_voice models build/ref/*.mtf
+          build/host/test_reference models build/ref/*.mtf
+      - name: Text
+        run: tools/compare_upstream.sh build/upstream build/host/dump_text build/text
+
+  platformio:
+    name: Arduino ${{ matrix.example }} (${{ matrix.env }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {example: Speak, env: s3}
+          - {example: Speak, env: p4}
+          - {example: Speak, env: p4_es}
+          - {example: SerialSpeaker, env: s3}
+          - {example: SerialSpeaker, env: p4}
+          - {example: Voices, env: s3}
+          - {example: KanaAndWords, env: p4}
+          - {example: TalkingClock, env: s3}
+          - {example: NoSpeaker, env: s3}
+          - {example: WebSpeaker, env: s3}
+          - {example: TouchDisplay, env: s3_display}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v6
+        with:
+          path: ~/.platformio
+          key: pio-${{ matrix.env }}-${{ hashFiles('examples/platformio.ini') }}
+      - run: pip install https://github.com/pioarduino/platformio-core/archive/refs/tags/v6.2.2.zip
+      - name: Build, with this library installed from git as users do
+        run: |
+          cp -r examples "$RUNNER_TEMP/app"
+          sed -i "s|symlink://..|git+file://$GITHUB_WORKSPACE|" "$RUNNER_TEMP/app/platformio.ini"
+          grep -q "git+file" "$RUNNER_TEMP/app/platformio.ini"
+          PLATFORMIO_SRC_DIR=${{ matrix.example }} pio run -d "$RUNNER_TEMP/app" -e ${{ matrix.env }}
+
+  arduino-cli:
+    name: arduino-cli (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: esp32s3, fqbn: 'esp32:esp32:esp32s3:PartitionScheme=huge_app,PSRAM=opi'}
+          - {name: esp32p4, fqbn: 'esp32:esp32:esp32p4:PartitionScheme=huge_app,PSRAM=enabled'}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: arduino/setup-arduino-cli@v2
+      - run: |
+          arduino-cli config init
+          arduino-cli config set board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@3.3.12
+      - run: arduino-cli compile -b "${{ matrix.fqbn }}" --library . examples/Speak
+
+  esp-idf:
+    name: ESP-IDF ${{ matrix.example }} (${{ matrix.target }}, ${{ matrix.idf }})
+    strategy:
+      fail-fast: false
+      matrix:
+        example: [speak, serial_speaker, benchmark]
+        target: [esp32s3, esp32p4]
+        idf: [v5.5.7]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: ${{ matrix.idf }}
+          target: ${{ matrix.target }}
+          path: examples/esp_idf/${{ matrix.example }}
