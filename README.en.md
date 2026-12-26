@@ -5,8 +5,8 @@ Japanese and English text to speech that runs entirely on an ESP32-S3 or ESP32-P
 [日本語](README.md) | [Arduino reference](docs/arduino.md) | [Performance](docs/bench.md) | [How it works](docs/architecture.md) | [Credits](NOTICE)
 
 <p align="center">
-  <a href="https://github.com/kyoro/mame-tts-esp32/blob/media/demo.mp4"><img src="https://raw.githubusercontent.com/kyoro/mame-tts-esp32/media/demo.webp" alt="Demo: an ESP32-P4 and an ESP32-S3 speaking Japanese and English" width="480"></a><br>
-  <a href="https://github.com/kyoro/mame-tts-esp32/blob/media/demo.mp4"><b>▶ Watch with sound (42 s, captions in Japanese)</b></a>
+  <a href="https://kyoro.github.io/mame-tts-esp32/"><img src="https://raw.githubusercontent.com/kyoro/mame-tts-esp32/media/demo.webp" alt="Demo: an ESP32-P4 and an ESP32-S3 speaking Japanese and English" width="480"></a><br>
+  <a href="https://kyoro.github.io/mame-tts-esp32/"><b>▶ Watch with sound (42 s, captions in Japanese)</b></a>
 </p>
 
 > An **unofficial port** to C++ of [mame-tts](https://github.com/shunmoridev/mame-tts) by shunmoridev (Apache-2.0). It is not made, endorsed or supported by the authors of mame-tts, chibi-tts or any other project named here. Please report problems of the port here, not there.
