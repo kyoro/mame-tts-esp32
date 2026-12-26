@@ -205,7 +205,7 @@ mame_tts_speak(tts, "こんにちは。", NULL, play, NULL);
 | [Voices](examples/Voices) | 声、速さ、高さ、抑揚、音量 | S3 実機 |
 | [KanaAndWords](examples/KanaAndWords) | 読みの確認、アクセントの指定、単語の登録 | P4 実機 |
 | [TalkingClock](examples/TalkingClock) | 時刻を話す時計 | S3 実機 |
-| [TouchDisplay](examples/TouchDisplay) | タッチで話す顔。口パクと字幕（FNK0104B、LovyanGFX） | S3 実機。タッチ操作そのものは未確認 |
+| [TouchDisplay](examples/TouchDisplay) | タッチで話す顔。口パクと字幕（FNK0104B、LovyanGFX） | S3 実機（タッチ操作も確認） |
 | [WebSpeaker](examples/WebSpeaker) | ブラウザや curl から話させる | ビルドのみ |
 | [NoSpeaker](examples/NoSpeaker) | スピーカーなしで波形を受け取り、速度を測る | S3・P4 実機 |
 

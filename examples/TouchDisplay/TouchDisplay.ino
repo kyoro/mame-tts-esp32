@@ -18,6 +18,7 @@ class Display : public lgfx::LGFX_Device {
     bus.config(b); panel.setBus(&bus);
     auto p = panel.config();
     p.pin_cs = 10; p.pin_rst = -1; p.panel_width = 240; p.panel_height = 320; p.invert = true; p.rgb_order = false;
+    p.offset_rotation = 2;  // the way up of the maker's samples, which is also that of the touch panel
     panel.config(p);
     auto l = light.config();
     l.pin_bl = 45; l.freq = 12000; l.pwm_channel = 7;
