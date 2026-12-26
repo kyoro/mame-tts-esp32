@@ -50,6 +50,7 @@ class Vocoder {
   float strength_ = 0;
   int frames_ = 0, h_ = 0, z_ = 0, rows_ = 0;
   uint32_t phase_ = 0, seed_ = 1;
+  const int16_t *normal_ = nullptr;
   FixedNoise fixed_;
 };
 }  // namespace mame

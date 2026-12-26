@@ -36,7 +36,12 @@ MAME_HOT void apply(const CnnSpec &spec, Scratch &s, int t, int base, int end, i
     }
     if (lo == 0 && hi == 7) {
       const float *r0 = r[0], *r1 = r[1], *r2 = r[2], *r3 = r[3], *r4 = r[4], *r5 = r[5], *r6 = r[6], *v = w;
-      for (int j = 0; j < d; j++, v += 7) line[j] = r0[j] * v[0] + r1[j] * v[1] + r2[j] * v[2] + r3[j] * v[3] + r4[j] * v[4] + r5[j] * v[5] + r6[j] * v[6];
+      for (int j = 0; j < d; j += 2, v += 14) {  // two at a time: the FPU needs a few cycles per result
+        float a = r0[j] * v[0], b = r0[j + 1] * v[7];
+        a += r1[j] * v[1]; b += r1[j + 1] * v[8]; a += r2[j] * v[2]; b += r2[j + 1] * v[9]; a += r3[j] * v[3]; b += r3[j + 1] * v[10];
+        a += r4[j] * v[4]; b += r4[j + 1] * v[11]; a += r5[j] * v[5]; b += r5[j + 1] * v[12]; a += r6[j] * v[6]; b += r6[j + 1] * v[13];
+        line[j] = a; line[j + 1] = b;
+      }
     } else {
       for (int j = 0; j < d; j++) { float y = 0; for (int k = lo; k < hi; k++) y += r[k][j] * w[j * 7 + k]; line[j] = y; }
     }

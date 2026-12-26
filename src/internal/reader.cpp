@@ -259,7 +259,7 @@ bool Reader::encode(uint8_t stop, bool stretch, Sequence &out) {
     for (int j = 0; j < len; j++) {
       Mora &m = moras_[a.from + j];
       m.mark = j + 1 == len && n == len ? 3 : !high(j) ? 1 : j + 1 < len && !high(j + 1) ? 3 : 2;
-      m.stop = j + 1 < len ? 0 : k + 1 == accents_.size() ? stop : a.pause ? kPause : kSpace;
+      m.stop = j + 1 < len ? (uint8_t)0 : k + 1 == accents_.size() ? stop : (uint8_t)(a.pause ? kPause : kSpace);
     }
   }
   // Whispered vowels: i and u between voiceless consonants.

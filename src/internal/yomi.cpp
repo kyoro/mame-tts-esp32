@@ -299,8 +299,8 @@ bool Yomi::section(const char *name, Section &s) const {
 
 bool Yomi::load(const void *data, size_t size) {
   data_ = (const uint8_t *)data; size_ = size;
-  Section hdr, cp;
-  if (!data || !section("hdr", hdr) || !section("cp", cp) || !section("nc", nc_) || !section("rs", rs_) || !section("ri", ri_) || !section("rh", rh_) || !section("bias", bias_) || !section("mem", mem_)) return false;
+  Section hdr;
+  if (!data || !section("hdr", hdr) || !section("cp", cp_) || !section("nc", nc_) || !section("rs", rs_) || !section("ri", ri_) || !section("rh", rh_) || !section("bias", bias_) || !section("mem", mem_)) return false;
   const Json h((const char *)hdr.p, (const char *)hdr.p + hdr.n);
   struct Shape { int rows = 0, cols = 0; double base = 0, step = 0; bool powers = false; };
   auto shape = [&](const char *name, Shape &s) {
@@ -349,19 +349,22 @@ bool Yomi::load(const void *data, size_t size) {
 
   // Characters: gaps as base-128 varints, and how many readings each one has.
   uint32_t at = 0, gap = 0; int shift = 0; uint32_t id = 4, r = 0, score = 0;
-  for (uint32_t i = 0; i < cp.n; i++) {
-    gap |= (uint32_t)(cp.p[i] & 127) << shift; shift += 7;
-    if (cp.p[i] & 128) { if (shift > 21) return false; continue; }
-    at += gap; gap = 0; shift = 0;
-    const size_t n = chars_.size();
-    if (at > 0xffff || n >= nc_.n || (n && at <= chars_[n - 1])) return false;
-    if (n % kStep == 0 && !marks_.push({(uint16_t)id, (uint16_t)r, (uint16_t)score})) return false;
-    if (!chars_.push((uint16_t)at)) return false;
-    const int f = nc_.p[n], count = f & 15;
+  chars_ = 0;
+  if (cp_.n > 65535 || !marks_.exact((nc_.n + kStep - 1) / kStep)) return false;
+  for (uint32_t i = 0; i < cp_.n; i++) {
+    gap |= (uint32_t)(cp_.p[i] & 127) << shift; shift += 7;
+    if (cp_.p[i] & 128) { if (shift > 21) return false; continue; }
+    at += gap;
+    if (at > 0xffff || chars_ >= nc_.n || !gap) return false;
+    gap = 0; shift = 0;
+    if (chars_ % kStep == 0) marks_[chars_ / kStep] = {(uint16_t)at, (uint16_t)(i + 1), (uint16_t)id, (uint16_t)r, (uint16_t)score};
+    const int f = nc_.p[chars_++], count = f & 15;
     if (!count) return false;
     if (f & 16) id++;
     r += count; score += count - 1;
   }
+  if (!chars_ || shift) return false;
+  marks_.exact((chars_ + kStep - 1) / kStep);
   if (id > emb_.rows || r > ri_.n || r > rh_.n || r > 65535 || score > pe_.rows || bias_.n < (score * 6 + 7) / 8) return false;
   reading_count_ = 0;
   if (!rs_.n || rs_.n > 65535) return false;
@@ -377,11 +380,20 @@ bool Yomi::load(const void *data, size_t size) {
 }
 
 bool Yomi::find(char16_t c, Char &o) const {
-  const uint16_t *p = std::lower_bound(chars_.begin(), chars_.end(), (uint16_t)c);
-  if (p == chars_.end() || *p != c) return false;
-  const uint32_t i = (uint32_t)(p - chars_.begin()); const Mark &m = marks_[i / kStep];
-  uint32_t id = m.id; o.reading = m.reading; o.score = m.score;
-  for (uint32_t k = i / kStep * kStep; k < i; k++) { const int f = nc_.p[k]; id += f >> 4 & 1; o.reading += f & 15; o.score += (f & 15) - 1; }
+  const Mark *m = std::upper_bound(marks_.begin(), marks_.end(), (uint16_t)c, [](uint16_t x, const Mark &y) { return x < y.c; });
+  if (m == marks_.begin()) return false;
+  m--;
+  uint32_t i = (uint32_t)(m - marks_.begin()) * kStep, id = m->id, at = m->c;
+  const uint8_t *p = cp_.p + m->at;
+  o.reading = m->reading; o.score = m->score;
+  for (; at < c; i++) {
+    if (i + 1 >= chars_) return false;
+    const int f = nc_.p[i]; id += f >> 4 & 1; o.reading += f & 15; o.score += (f & 15) - 1;
+    uint32_t gap = 0; int shift = 0;
+    do { gap |= (uint32_t)(*p & 127) << shift; shift += 7; } while (*p++ & 128);
+    at += gap;
+  }
+  if (at != c) return false;
   o.id = nc_.p[i] & 16 ? (int)id : 0; o.n = nc_.p[i] & 15;
   return true;
 }

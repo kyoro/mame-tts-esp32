@@ -59,7 +59,7 @@ MAME_HOT void fft(Cx *x, int n, const Cx *w, const uint16_t *rev, int rev_n) {
 
 bool Vocoder::init() {
   if (!fast_.empty() && !rough_.empty()) return true;
-  normal();
+  normal_ = normal().v;  // looking this up for each sample is slow on the ESP32-S3
   const size_t sizes[] = {4 * kParams, kRing, kRing, kRing, 512, 256, 512, 256, 1024, 2 * kTwiddles, kBlock};
   float **parts[] = {&v_, &pulse_, &noise_, &over_, &acc_h_, &acc_z_, &hann_h_, &hann_z_, &work_, &twiddle_, &block_};
   size_t total = 0; for (size_t n : sizes) total += (n + 3) & ~3u;
@@ -88,7 +88,7 @@ void Vocoder::reset(float rough, uint32_t seed, FixedNoise fixed) {
 
 inline float Vocoder::random() {
   seed_ ^= seed_ << 13; seed_ ^= seed_ >> 17; seed_ ^= seed_ << 5;
-  const float v = (float)normal().v[seed_ >> 8 & 511] * (1.0f / 8192);
+  const float v = (float)normal_[seed_ >> 8 & 511] * (1.0f / 8192);
   return seed_ >> 31 ? -v : v;
 }
 

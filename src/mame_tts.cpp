@@ -4,11 +4,33 @@
 #include <math.h>
 #include <new>
 #include <stdlib.h>
+#include <string.h>
 #include "internal/reader.h"
 
 using namespace mame;
 
+#if defined(ESP_PLATFORM)
+#include "esp_heap_caps.h"
+#include "esp_memory_utils.h"
+/// A copy in PSRAM of a model in flash, or null: not in flash, no room, or no PSRAM.
+static void *copy_to_psram(const mame_tts_blob_t &b) {
+  if (!b.data || esp_ptr_internal(b.data) || !heap_caps_get_total_size(MALLOC_CAP_SPIRAM)) return nullptr;
+#if CONFIG_SPIRAM
+  if (esp_ptr_external_ram(b.data)) return nullptr;
+#endif
+  void *p = heap_caps_aligned_alloc(64, b.size + 16, MALLOC_CAP_SPIRAM);
+  if (p) memcpy(p, b.data, b.size);
+  return p;
+}
+static void free_copy(void *p) { heap_caps_free(p); }
+#else
+static void *copy_to_psram(const mame_tts_blob_t &) { return nullptr; }
+static void free_copy(void *) {}
+#endif
+
 struct mame_tts {
+  void *copies[3] = {};
+  ~mame_tts() { for (void *p : copies) free_copy(p); }
   Heap heap;
   Scratch scratch{heap};
   VoiceModel voice{heap};
@@ -113,15 +135,20 @@ int give(mame_tts *t, const Str &s, char *out, size_t size) {
 
 extern "C" {
 
-mame_tts_err_t mame_tts_create(const mame_tts_config_t *c, mame_tts_t **out) {
+mame_tts_err_t mame_tts_create(const mame_tts_config_t *config, mame_tts_t **out) {
   if (!out) return MAME_TTS_ERR_ARG;
   *out = nullptr;
-  if (!c || !c->voice.data) return MAME_TTS_ERR_ARG;
+  if (!config || !config->voice.data) return MAME_TTS_ERR_ARG;
+  mame_tts_config_t copy = *config; const mame_tts_config_t *c = &copy;
   mame_tts *t = new (std::nothrow) mame_tts;
   if (!t) return MAME_TTS_ERR_MEMORY;
   t->heap.prefer_internal = c->internal_ram_only;
   t->heap.limit = c->memory_limit;
   t->low_memory = c->low_memory;
+  if (!c->models_in_flash && !c->internal_ram_only) {
+    mame_tts_blob_t *b[] = {&copy.voice, &copy.yomi, &copy.english};
+    for (int i = 0; i < 3; i++) if ((t->copies[i] = copy_to_psram(*b[i]))) b[i]->data = t->copies[i];
+  }
   bool ok = t->voice.load(c->voice.data, c->voice.size);
   if (ok && c->yomi.data) ok = t->has_yomi = t->reader.load_japanese(c->yomi.data, c->yomi.size);
   if (ok && c->english.data) ok = t->has_english = t->reader.load_english(c->english.data, c->english.size);

@@ -5,15 +5,14 @@
 #include "../src/mame_tts.h"
 
 int main(int argc, char **argv) {
-  std::string models = "src/models", out = "out.wav"; mame_tts_options_t o = MAME_TTS_OPTIONS_DEFAULT(); bool kana = false, show = false;
-  for (int c; (c = getopt(argc, argv, "m:o:v:s:p:i:kr")) != -1;) switch (c) {
-    case 'm': models = optarg; break; case 'o': out = optarg; break; case 'v': o.voice = atoi(optarg); break; case 's': o.speed = (float)atof(optarg); break;
+  std::string out = "out.wav"; mame_tts_options_t o = MAME_TTS_OPTIONS_DEFAULT(); bool kana = false, show = false;
+  for (int c; (c = getopt(argc, argv, "o:v:s:p:i:kr")) != -1;) switch (c) {
+    case 'o': out = optarg; break; case 'v': o.voice = atoi(optarg); break; case 's': o.speed = (float)atof(optarg); break;
     case 'p': o.pitch = (float)atof(optarg); break; case 'i': o.intonation = (float)atof(optarg); break; case 'k': kana = true; break; case 'r': show = true; break;
-    default: fprintf(stderr, "usage: %s [-m models] [-o out.wav] [-v 0-3] [-s speed] [-p semitones] [-i intonation] [-k (kana)] [-r (print the reading)] text\n", argv[0]); return 2;
+    default: fprintf(stderr, "usage: %s [-o out.wav] [-v 0-3] [-s speed] [-p semitones] [-i intonation] [-k (kana)] [-r (print the reading)] text\n", argv[0]); return 2;
   }
   if (optind >= argc) { fprintf(stderr, "no text\n"); return 2; }
-  const auto v = read_file(models + "/chibi-tts-looped-cnn.bin"), y = read_file(models + "/mame-yomi.bin"), e = read_file(models + "/english.bin");
-  const mame_tts_config_t c{{v.data(), v.size()}, {y.data(), y.size()}, {e.data(), e.size()}, false, false, 0};
+  const mame_tts_config_t c = MAME_TTS_CONFIG_DEFAULT();
   mame_tts_t *t; mame_tts_err_t err = mame_tts_create(&c, &t);
   if (err) { fprintf(stderr, "%s\n", mame_tts_error_name(err)); return 1; }
   if (show) { char b[8192]; const int n = mame_tts_reading(t, argv[optind], b, sizeof b); if (n >= 0) puts(b); }

@@ -39,8 +39,9 @@ void multiply(const int16_t *a, const float *a_scale, int n, const Packed &w, Ti
 void dot8_c(const int16_t *a, const int16_t *w, int k, int32_t *out);
 #if defined(ESP_PLATFORM) && !defined(MAME_TTS_NO_SIMD) && (CONFIG_IDF_TARGET_ESP32S3 || CONFIG_IDF_TARGET_ESP32P4)
 #define MAME_SIMD 1
-void dot8_simd(const int16_t *a, const int16_t *w, int k, int32_t *out);
 #endif
+/// The kernel in use: the same results as dot8_c().
+void dot8(const int16_t *a, const int16_t *w, int k, int32_t *out);
 const char *kernel_name();
 
 /// Row-wise x / sqrt(mean(x^2) + 1.2e-7) * g + b. g and b are float16 rows, or null.

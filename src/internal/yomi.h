@@ -35,7 +35,7 @@ struct UserWord { uint32_t surface, surface_len, kana; uint8_t fall, has_accent;
 
 class Yomi {
  public:
-  explicit Yomi(Heap &h) : heap_(h), cnn_(h), chars_(h), marks_(h), readings_(h) {}
+  explicit Yomi(Heap &h) : heap_(h), cnn_(h), marks_(h), readings_(h) {}
   bool load(const void *data, size_t size);
   /// text: one sentence after English::mix(). words and word_kana: for kWord marks.
   bool read(Scratch &s, View text, Reading &out, const Vec<UserWord> *words = nullptr, const Vec<uint8_t> *word_kana = nullptr);
@@ -44,7 +44,7 @@ class Yomi {
 
  private:
   struct Section { const uint8_t *p = nullptr; uint32_t n = 0; };
-  struct Mark { uint16_t id, reading, score; };  // counts before every 16th character
+  struct Mark { uint16_t c, at, id, reading, score; };  // every 16th character: it, where the next gap is, and the counts before it
   struct Char { int id, n; uint32_t reading, score; };
   bool section(const char *name, Section &s) const;
   bool find(char16_t c, Char &out) const;
@@ -56,10 +56,10 @@ class Yomi {
   const uint8_t *data_ = nullptr; size_t size_ = 0;
   CnnSpec spec_;
   CnnStream cnn_;
-  Vec<uint16_t> chars_;
+  uint32_t chars_ = 0;
   Vec<Mark> marks_;
   Vec<uint16_t> readings_;  // where every 16th reading starts
-  Section nc_, rs_, ri_, rh_, bias_, mem_;
+  Section cp_, nc_, rs_, ri_, rh_, bias_, mem_;
   Packed emb_, pe_, up_, out_, acc_;
   float emb_scale_[16], pe_scale_[16], accent_bias_[9];
   float threshold_ = 0;

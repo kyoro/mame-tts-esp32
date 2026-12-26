@@ -2,10 +2,10 @@
 if(ESP_PLATFORM)
   file(GLOB sources "src/*.c" "src/*.cpp" "src/internal/*.cpp" "src/internal/*.S")
   idf_component_register(SRCS ${sources} INCLUDE_DIRS "src" REQUIRES esp_timer PRIV_REQUIRES heap)
-  # The models are read by .incbin, which leaves no dependency for the build tool.
-  file(GLOB models "src/models/*.bin")
-  set_source_files_properties("src/mame_models.c" PROPERTIES OBJECT_DEPENDS "${models}")
   target_compile_options(${COMPONENT_LIB} PRIVATE -O2 $<$<COMPILE_LANGUAGE:CXX>:-fno-math-errno>)
+  if(NOT CONFIG_MAME_TTS_SIMD)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE MAME_TTS_NO_SIMD)
+  endif()
   return()
 endif()
 
@@ -29,7 +29,7 @@ endif()
 
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   enable_testing()
-  set(models "${CMAKE_CURRENT_SOURCE_DIR}/src/models")
+  set(models "${CMAKE_CURRENT_SOURCE_DIR}/models")
   add_executable(speak tests/speak.cpp)
   target_link_libraries(speak mame_tts)
   add_executable(dump_text tests/dump_text.cpp)

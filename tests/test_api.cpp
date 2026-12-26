@@ -17,13 +17,15 @@ static uint32_t rng = 7;
 static uint32_t rnd(uint32_t n) { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return rng % n; }
 
 int main(int argc, char **argv) {
-  const std::string dir = argc > 1 ? argv[1] : "src/models"; const int part = argc > 2 ? atoi(argv[2]) : 0;
+  const std::string dir = argc > 1 ? argv[1] : "models"; const int part = argc > 2 ? atoi(argv[2]) : 0;
   const auto v = read_file(dir + "/chibi-tts-looped-cnn.bin"), y = read_file(dir + "/mame-yomi.bin"), e = read_file(dir + "/english.bin");
-  const mame_tts_config_t all{{v.data(), v.size()}, {y.data(), y.size()}, {e.data(), e.size()}, false, false, 0};
+  const mame_tts_config_t all{{v.data(), v.size()}, {y.data(), y.size()}, {e.data(), e.size()}, false, false, false, 0};
   mame_tts_t *t = nullptr; mame_tts_stats_t st;
   CHECK(mame_tts_create(&all, &t) == MAME_TTS_OK && t); if (!t) return report("api");
 
   if (part == 0 || part == 1) {
+    { const mame_tts_config_t c = MAME_TTS_CONFIG_DEFAULT(); const std::vector<uint8_t> *f[] = {&v, &y, &e}; const mame_tts_blob_t b[] = {c.voice, c.yomi, c.english};
+      for (int i = 0; i < 3; i++) CHECK(b[i].size == f[i]->size() && !memcmp(b[i].data, f[i]->data(), b[i].size), "built-in model %d is not the file", i); }
     Out a, b; mame_tts_options_t o = MAME_TTS_OPTIONS_DEFAULT();
     CHECK(mame_tts_speak(t, "こんにちは。Hello world!", nullptr, take, &a) == MAME_TTS_OK);
     mame_tts_get_stats(t, &st);
@@ -139,7 +141,7 @@ int main(int argc, char **argv) {
       const int how = rnd(3);
       if (how == 0) x.resize(rnd((uint32_t)x.size())); else for (uint32_t k = how == 1 ? 1 : 200; k; k--) x[rnd(i % 2 ? 6000 : (uint32_t)x.size())] = (uint8_t)rnd(256);
       x.shrink_to_fit();
-      const mame_tts_config_t c{{m[0].data(), m[0].size()}, {m[1].data(), m[1].size()}, {m[2].data(), m[2].size()}, false, false, 0};
+      const mame_tts_config_t c{{m[0].data(), m[0].size()}, {m[1].data(), m[1].size()}, {m[2].data(), m[2].size()}, false, false, false, 0};
       mame_tts_t *u; if (!m[0].size() || mame_tts_create(&c, &u)) { refused++; continue; }
       Out q; q.limit = 6000; mame_tts_speak(u, "豆が1粒と、USB cableが3本。 Is it good?", nullptr, take, &q); mame_tts_destroy(u);
     }

@@ -37,7 +37,7 @@ typedef enum {
   MAME_TTS_MICHAEL = 3,  // English, male
 } mame_tts_voice_t;      // every voice reads both languages
 
-/// A model file in memory. It is used in place, so it can stay in flash.
+/// A model file in memory. It must stay there while the engine exists.
 typedef struct { const void *data; size_t size; } mame_tts_blob_t;
 
 typedef struct {
@@ -45,6 +45,7 @@ typedef struct {
   mame_tts_blob_t yomi;     // mame-yomi.bin: Japanese text. Not needed for kana
   mame_tts_blob_t english;  // english.bin: English text. Without it, letters are spelled out
   bool internal_ram_only;   // do not use PSRAM even if there is some
+  bool models_in_flash;     // do not copy the models to PSRAM. The copy is faster to read
   bool low_memory;          // free the voice's buffers while text is read: about 60 KB less at most
   size_t memory_limit;      // bytes this engine may allocate, 0 for no limit
 } mame_tts_config_t;
@@ -54,7 +55,7 @@ mame_tts_blob_t mame_tts_model_voice(void);
 mame_tts_blob_t mame_tts_model_yomi(void);
 mame_tts_blob_t mame_tts_model_english(void);
 /// All three built-in models.
-#define MAME_TTS_CONFIG_DEFAULT() { mame_tts_model_voice(), mame_tts_model_yomi(), mame_tts_model_english(), false, false, 0 }
+#define MAME_TTS_CONFIG_DEFAULT() { mame_tts_model_voice(), mame_tts_model_yomi(), mame_tts_model_english(), false, false, false, 0 }
 
 /// One sentence, just before it is spoken. The pointers are valid during the call only.
 typedef struct {
@@ -87,7 +88,7 @@ typedef struct {
   int64_t first_audio_us;                            // from the call to the first write
   int64_t total_us;                                  // whole call, including the write function
   int64_t text_us, encoder_us, decoder_us, vocoder_us, write_us;
-  size_t memory_now, memory_peak;                    // bytes allocated by this engine
+  size_t memory_now, memory_peak;                    // bytes allocated by this engine, without copies of models
 } mame_tts_stats_t;
 
 /// Creates an engine. On error *out is null.
