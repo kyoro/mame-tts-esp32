@@ -8,4 +8,4 @@ First public release: a C++ port of mame-tts at commit
 - Text to speech for Japanese and English, four voices, C and C++ API
 - Vector kernels for both chips
 - Background player without gaps
-- Examples for Arduino and ESP-IDF
+- Examples for Arduino and ESP-IDF, and an [Arduino reference](docs/arduino.md)

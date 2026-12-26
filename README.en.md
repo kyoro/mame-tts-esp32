@@ -2,7 +2,7 @@
 
 Japanese and English text to speech that runs entirely on an ESP32-S3 or ESP32-P4. Give it ordinary Japanese text, kanji and numbers included, and it makes 24 kHz speech faster than real time, without a network.
 
-[日本語](README.md) | [Performance](docs/bench.md) | [How it works](docs/architecture.md) | [Credits](NOTICE)
+[日本語](README.md) | [Arduino reference](docs/arduino.md) | [Performance](docs/bench.md) | [How it works](docs/architecture.md) | [Credits](NOTICE)
 
 > An **unofficial port** to C++ of [mame-tts](https://github.com/shunmoridev/mame-tts) by shunmoridev (Apache-2.0). It is not made, endorsed or supported by the authors of mame-tts, chibi-tts or any other project named here. Please report problems of the port here, not there.
 
@@ -23,21 +23,41 @@ void setup() {
 void loop() {}
 ```
 
-- Four voices (`yamato`, `mio`, `heart`, `michael`), speed, pitch, intonation, volume
-- Readings and accents are estimated on the chip; write them by hand (`ハシ'ノ/ハシデ`) or add words when it is wrong
-- Speaks while it computes; queue, stop, and a callback per sentence for subtitles and lip sync
-- ESP-IDF and Arduino (and PlatformIO), C and C++, no other libraries
-- 562 KB of models, linked into the firmware
+## Features
 
-Medians measured on the boards (10 runs, ESP-IDF v5.5.7, no audio output; [details](docs/bench.md)):
+Made for devices whose sentences have a known form but contents that change on the spot: "Number 12, your order is ready", "It is 23 degrees".
 
-| | ESP32-P4 400 MHz | ESP32-S3 240 MHz |
+- **Plain text in.** Kanji, kana, English words, numbers and dates in one sentence. Two male voices (`yamato`, `michael`) and two female ones (`mio`, `heart`). A sentence that is only English gets English pronunciation.
+- **Fix a reading with one line**: `tts.addWord("Wi-Fi", "ワ'イファイ");`. No dictionary compiler, no training, also while the device runs. Up to 2,000 words; 100 words took about 4 KB of RAM and 3 ms. (English-only sentences do not use these words.)
+- **Change the voice for each text**: speed 0.25 to 4, pitch ±24 semitones, intonation 0 to 4, volume 0 to 1.
+- **Fits into a sketch.** `say()` returns at once; queue, stop, a callback per sentence. Or take the samples in a function and send them anywhere. No other libraries, no file system, no network. Errors are returned, not thrown.
+
+[Arduino reference](docs/arduino.md) (Japanese; the headers are commented in English)
+
+## In numbers
+
+| Flash | ESP32-S3 | ESP32-P4 |
 |---|---:|---:|
-| Real-time factor (below 1 is faster than real time) | 0.30–0.39 | 0.54–0.66 |
-| Until the first sample | 92–134 ms | 158–221 ms |
-| Peak RAM | 269 KB | 269 KB |
+| Models: Japanese 253, English 107, voices 202 KB | 562 KB | 562 KB |
+| Code and character tables | 147 KB | 158 KB |
+| **Library** | **709 KB** | **720 KB** |
+| Whole Arduino sketch (Speak) | about 1.09 MB | about 1.15 MB |
 
-Internal RAM is enough (258 KB at most with the low memory setting). With PSRAM, the models are copied there to be read faster.
+| Peak RAM | |
+|---|---:|
+| Default | 269 KB |
+| Low memory setting | 258 KB |
+| Kana only (202 KB of models) | 222 KB |
+
+PSRAM is optional; if there is some, the models are copied there to be read faster.
+
+| Speed, medians of 10 runs | ESP32-P4 400 MHz | ESP32-S3 240 MHz |
+|---|---:|---:|
+| Time to make one second of speech | 0.30–0.39 s | 0.54–0.66 s |
+| Until the first sample, Japanese or English | 92–134 ms | 158–221 ms |
+| The same, both in one text (3 runs) | 163–168 ms | 265–275 ms |
+
+ESP-IDF v5.5.7, no audio output; [details](docs/bench.md).
 
 **Good for** notifications, clocks, sensor values, small robots and characters, devices without a network, and speaking replies sentence by sentence as they arrive: anything where the text changes on the spot and should not leave the device.
 

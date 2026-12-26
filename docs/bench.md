@@ -37,12 +37,49 @@ ESP32-S3 rev 0.2, 240 MHz, octal PSRAM 80 MHz (Freenove FNK0104B)
 | Models read from flash (`models_in_flash`) | 0.312–0.398 | 99–141 ms | 0.593–0.742 | 184–244 ms |
 | No PSRAM, `low_memory` | 0.317–0.410 | 111 ms and more | 0.602–0.758 | 200–259 ms |
 
+## Models, voices and options, 3 runs
+
+Text 1, or the same words in kana with accents. ESP-IDF v5.5.7, medians.
+
+| Settings | Models | Peak RAM | P4 RTF | P4 first sample | S3 RTF | S3 first sample |
+|---|---:|---:|---:|---:|---:|---:|
+| All models, text | 561,956 | 268,726 | 0.318 | 99.4 ms | 0.564 | 169.5 ms |
+| All models, text, `low_memory` | 561,956 | 258,070 | 0.323 | 111.3 ms | 0.571 | 185.7 ms |
+| Without english, text | 454,497 | 263,458 | 0.317 | 99.2 ms | 0.564 | 169.4 ms |
+| Voice only, kana | 201,735 | 221,892 | 0.298 | 73.4 ms | 0.535 | 130.6 ms |
+| Voice only, kana, `low_memory` | 201,735 | 221,812 | 0.304 | 85.4 ms | 0.542 | 146.8 ms |
+
+`明日はWi-FiでESP32を3台つなぎます。Let's go!`: a long first sentence with English words takes longer to read.
+
+| Voice | P4 RTF | P4 first sample | S3 RTF | S3 first sample |
+|---|---:|---:|---:|---:|
+| yamato | 0.335 | 165.4 ms | 0.570 | 269.8 ms |
+| mio | 0.323 | 162.5 ms | 0.551 | 265.4 ms |
+| heart | 0.323 | 166.3 ms | 0.551 | 271.6 ms |
+| michael | 0.323 | 168.3 ms | 0.552 | 274.6 ms |
+
+At speed 2, text 1 (2.26 s of speech) had an RTF of 0.352 on the P4 and 0.626 on the S3. Pitch +4 and intonation 1.5 changed nothing (0.317, P4 only).
+
+User words, P4 only: adding 100 took 3.1 ms and about 4 KB; text 1 was as fast with 100 words as with none.
+
+## Size of the library
+
+Sum of the sections of the compiled component, `-O2`, before unused parts are removed by the linker, without the C library and the player.
+
+| Bytes | ESP32-S3 | ESP32-P4 |
+|---|---:|---:|
+| Models | 562,017 | 562,024 |
+| Code and tables | 147,149 | 157,558 |
+| Total | 709,166 | 719,582 |
+
 ## Memory
 
 | | Bytes |
 |---|---:|
 | Allocated by an engine, at most | 268,790 |
 | The same with `low_memory` | about 258,000 |
+| Internal RAM taken by `mame_tts_create()` with PSRAM, default / `low_memory` | 217,084 / 89,552 |
+| Background player: internal RAM / sample buffer (PSRAM first) | 16,148 / 24,068 |
 | Copy of the models in PSRAM (default if there is PSRAM) | 561,956 |
 | Stack used, of 12,288 | about 5,100 |
 | Models in flash | 561,956 |
