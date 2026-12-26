@@ -16,6 +16,7 @@ class Vocoder {
  public:
   explicit Vocoder(Heap &h) : fast_(h, Mem::Fast), rough_(h, Mem::Large) {}
   bool init();
+  void release() { fast_.free(); rough_.free(); }
   /// rough: strength of the phase noise, 0 or 1.2
   void reset(float rough, uint32_t seed, FixedNoise fixed = {});
   /// Takes one frame of kParams values. sink(const float *, int) gets kBlock samples at a time.

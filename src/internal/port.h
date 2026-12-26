@@ -23,7 +23,7 @@ enum class Mem : uint8_t {
 
 /// Counts what one engine has allocated.
 struct Heap {
-  size_t now = 0, peak = 0;
+  size_t now = 0, peak = 0, limit = 0;
   bool failed = false;
   bool prefer_internal = false;  // ignore PSRAM even if the board has it
   void *get(size_t bytes, Mem kind);  // 16-byte aligned, zeroed

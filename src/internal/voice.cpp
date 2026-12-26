@@ -49,6 +49,8 @@ bool VoiceModel::load(const void *data, size_t size) {
          t.packed("out", d, kParams, 4, true, out_) && v1_ && v2_ && pos_ && durb_ && outb_ && mean_ && std_;
 }
 
+void VoiceModel::release() { encoder_.release(); decoder_.release(); vocoder_.release(); pending_.free(); frames_.free(); tables_.free(); }
+
 bool VoiceModel::prepare(Scratch &s) {
   const int d = d_;
   if (!s.fit(enc_, kChunk) || !s.fit(dec_, kChunk) || !encoder_.init(enc_, kChunk) || !decoder_.init(dec_, kChunk) || !vocoder_.init()) return false;

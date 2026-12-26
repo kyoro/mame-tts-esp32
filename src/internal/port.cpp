@@ -30,7 +30,7 @@ void *raw_alloc(size_t bytes, Mem kind, bool internal_only) {
 }  // namespace
 
 void *Heap::get(size_t bytes, Mem kind) {
-  if (bytes > SIZE_MAX - kHeader) { failed = true; return nullptr; }
+  if (bytes > SIZE_MAX - kHeader || (limit && now + bytes + kHeader > limit)) { failed = true; return nullptr; }
   char *p = (char *)raw_alloc(bytes + kHeader, kind, prefer_internal);
   if (!p) { failed = true; return nullptr; }
   memset(p, 0, bytes + kHeader);

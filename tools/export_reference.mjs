@@ -15,8 +15,9 @@ const Y = Yomi.load(model('mame-yomi.bin')), E = English.load(model('english.bin
 
 if (mode === 'text') {
   const out = [];
-  for (const text of fs.readFileSync(a, 'utf8').split('\n')) {
-    if (!text) continue;
+  for (const line of fs.readFileSync(a, 'utf8').split('\n')) {
+    if (!line) continue;
+    const text = line.replaceAll('\x1e', '\n');  // a line may stand for several
     const kana = Yomi.mark(Y.read(E.mix(text))), sentences = Voice.sentences(Y, text, E).map(s => ({ text: s.text, en: s.en ? 1 : 0, ids: s.ids, pitch: s.pitch }));
     out.push(JSON.stringify({ text, kana, sentences }));
   }

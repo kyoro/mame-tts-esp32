@@ -46,7 +46,8 @@ class VoiceModel {
  public:
   explicit VoiceModel(Heap &h) : encoder_(h), decoder_(h), vocoder_(h), pending_(h, Mem::Fast), frames_(h, Mem::Fast), tables_(h, Mem::Fast) {}
   bool load(const void *data, size_t size);
-  bool prepare(Scratch &s);
+  bool prepare(Scratch &s);  // allocates; nothing to do if that is done
+  void release();
   /// False if the sink stopped it.
   bool run(Scratch &s, const Sequence &in, const VoiceOptions &o, SampleSink sink, Timing *timing = nullptr, const Probe *probe = nullptr);
 

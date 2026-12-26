@@ -1,0 +1,14 @@
+version: "0.1.0"
+description: Japanese and English text to speech that runs on the ESP32-S3 and ESP32-P4 alone. An unofficial port of mame-tts.
+url: https://github.com/kyoro/mame-tts-esp32
+repository: https://github.com/kyoro/mame-tts-esp32.git
+license: Apache-2.0
+tags: [tts, speech, japanese, english, audio]
+targets: [esp32s3, esp32p4]
+dependencies:
+  idf: ">=5.3"
+files:
+  exclude:
+    - "tests/**/*"
+    - "reference/**/*"
+    - "tools/**/*"

@@ -58,6 +58,7 @@ MAME_HOT void fft(Cx *x, int n, const Cx *w, const uint16_t *rev, int rev_n) {
 }  // namespace
 
 bool Vocoder::init() {
+  if (!fast_.empty() && !rough_.empty()) return true;
   normal();
   const size_t sizes[] = {4 * kParams, kRing, kRing, kRing, 512, 256, 512, 256, 1024, 2 * kTwiddles, kBlock};
   float **parts[] = {&v_, &pulse_, &noise_, &over_, &acc_h_, &acc_z_, &hann_h_, &hann_z_, &work_, &twiddle_, &block_};
