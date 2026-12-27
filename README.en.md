@@ -28,6 +28,8 @@ void setup() {
 void loop() {}
 ```
 
+For something smaller, there is a sister project with one female voice, Japanese only, from 52 KB of flash: [kome-tts-esp32](https://github.com/kyoro/kome-tts-esp32).
+
 ## Features
 
 Made for devices whose sentences have a known form but contents that change on the spot: "Number 12, your order is ready", "It is 23 degrees".
