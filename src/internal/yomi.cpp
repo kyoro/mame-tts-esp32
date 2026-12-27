@@ -3,6 +3,7 @@
 // Each regular expression there is a loop here, in the same order.
 #include "optimize.h"
 #include "yomi.h"
+#include "fixed.h"
 #include <algorithm>
 #include <math.h>
 #include "json.h"
@@ -328,6 +329,10 @@ bool Yomi::load(const void *data, size_t size) {
   for (int i = 0; i < 16; i++) { emb_scale_[i] = (float)(exp2(emb.base + emb.step * i) / 2); pe_scale_[i] = (float)(exp2(pe.base + pe.step * i) / 2); }
   const int d = up.cols; Json loops = h.at("loops");
   spec_.d = d; spec_.blocks = 2; spec_.loops = loops.integer(1, 8); spec_.dilated = false;
+#if MAME_COMPACT
+  spec_.fraction = 12;  // its rows grow to some 1000
+#endif
+
   if (!loops.ok() || emb.cols != up.rows || d % 8 || up.rows % 8 || out.rows != d || acc.rows != d || acc.cols != 9 || pe.cols != out.cols || out.cols > 64) return false;
   for (int b = 0; b < 2; b++) {
     char name[8] = "dw.0"; name[3] = (char)('0' + b);
@@ -468,19 +473,24 @@ bool Yomi::read(Scratch &s, View text, Reading &out, const Vec<UserWord> *words,
   x.push(0);
 
   const int rows = n + 2, d = spec_.d, de = emb_.cols, dout = out_.cols;
-  Vec<float> h(heap_, Mem::Fast);
+  Vec<Real> h(heap_, Mem::Fast);
   if (!s.fit(spec_, kChunk) || !cnn_.init(spec_, kChunk, rows) || !h.exact((size_t)kChunk * d)) return false;
   int done = 0;
   auto settled = [&](int m) {  // rows out of the network: choose readings and accents
     for (int i = 0; i < m; i++, done++) {
       if (!done || done > n) continue;
       Letter &l = out.letters[done - 1];
-      const float scale = quantize(&h[(size_t)i * d], s.q.data(), d);
+#if MAME_FIXED
+      auto product = [&](const Packed &w, float *to) { s.product(&h[(size_t)i * d], w, to); };
+#else
+      const float scale = quantize(&h[(size_t)i * d], s.codes(), d);
+      auto product = [&](const Packed &w, float *to) { multiply(s.codes(), &scale, 1, w, s.weights(), to, w.cols, false, false); };
+#endif
       float z[64], ac[9 + 7];
       Char e;
       const int word = l.c >= kWord && l.c < kWord + user ? l.c - kWord : -1;
       if (word < 0 && l.c && letter_of(l.c) < 0 && find(l.c, e) && e.n > 1) {
-        multiply(s.q.data(), &scale, 1, out_, s.tile[0], z, dout, false, false);
+        product(out_, z);
         float score[16]; score[0] = 0;
         for (int k = 1; k < e.n; k++) {
           const uint32_t row = e.score + k - 1, base = row * dout;
@@ -495,7 +505,7 @@ bool Yomi::read(Scratch &s, View text, Reading &out, const Vec<UserWord> *words,
         if (score[a1] - score[b1] <= threshold_) { const int r = recall(x, done); if (r >= 0 && r < e.n) a1 = r; }
         l.r = reading(e.reading + a1);
       }
-      multiply(s.q.data(), &scale, 1, acc_, s.tile[0], ac, 9, false, false);
+      product(acc_, ac);
       auto top = [&](int from, int to) { int best = from; for (int k = from + 1; k < to; k++) if (ac[k] + accent_bias_[k] > ac[best] + accent_bias_[best]) best = k; return best - from; };
       l.head = (uint8_t)top(0, 2); l.fall = (uint8_t)top(2, 9);
       if (word >= 0 && (*words)[word].has_accent) l.fall = (*words)[word].fall;
@@ -503,18 +513,29 @@ bool Yomi::read(Scratch &s, View text, Reading &out, const Vec<UserWord> *words,
   };
   for (int fed = 0; fed < rows;) {
     const int m = std::min(kChunk, rows - fed);
+    if (de > 64) return false;
+#if MAME_FIXED
+    for (int i = 0; i < m; i++) {
+      const uint32_t id = x[fed + i]; const float scale = emb_scale_[bits_at(emb_.scale, id, 4)];
+      int32_t line[64]; float row[kMaxInner];
+      for (int j = 0; j < de; j++) line[j] = within(to_fixed((float)(2 * bits_at(emb_.q, id * de + j, 2) - 3) * scale, 16), 1 << 29);
+      s.product(line, up_, row);
+      normalize(row, row, d);
+      for (int j = 0; j < d; j++) h[(size_t)i * d + j] = to_fixed(row[j], spec_.fraction);
+    }
+#else
     int16_t row[64] __attribute__((aligned(16)));
     float line[64];
-    if (de > 64) return false;
     // embedding -> d
     for (int i = 0; i < m; i++) {
       const uint32_t id = x[fed + i]; const float scale = emb_scale_[bits_at(emb_.scale, id, 4)];
       for (int j = 0; j < de; j++) line[j] = (float)(2 * bits_at(emb_.q, id * de + j, 2) - 3) * scale;
       s.scale[i] = quantize(line, row, de);
-      memcpy(s.q.data() + (size_t)i * de, row, de * sizeof(int16_t));
+      memcpy(s.codes() + (size_t)i * de, row, de * sizeof(int16_t));
     }
-    multiply(s.q.data(), s.scale, m, up_, s.tile[0], h.data(), d, false, false);
+    multiply(s.codes(), s.scale, m, up_, s.weights(), h.data(), d, false, false);
     for (int i = 0; i < m; i++) normalize(&h[(size_t)i * d], &h[(size_t)i * d], d, nullptr, nullptr);
+#endif
     fed += m;
     settled(cnn_.push(s, h.data(), m, h.data()));
   }

@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "internal/reader.h"
+#include "internal/fixed.h"
 
 using namespace mame;
 
@@ -53,8 +54,18 @@ struct Guard {
 
 struct Speech {
   mame_tts *t; const mame_tts_options_t *o; mame_tts_write_t write; void *user; int64_t start;
-  bool go(const float *x, int n) {
+  bool go(const Real *x, int n) {
     int16_t pcm[kBlock];
+#if MAME_FIXED
+    // The same limiter. Only samples above .8 need it. Samples in Q24.
+    const int32_t loud = to_fixed(o->volume * 32767.0f, 15);
+    for (int i = 0; i < n; i++) {
+      int32_t y = mulh(within(x[i], 1 << 29), 1717986918) * 2;  // .8 in Q31
+      const int32_t a = absolute(y);
+      if (a > 13421773) { const float f = 0.8f + 0.19f * tanhf(((float)a * (1 / 16777216.0f) - 0.8f) / 0.19f); y = to_fixed(y < 0 ? -f : f, 24); }
+      pcm[i] = (int16_t)((mulh(y * 64, loud) + 4096) >> 13);  // Q30 * Q15 / 2^32 = Q13
+    }
+#else
     const float volume = o->volume * 32767.0f;
     for (int i = 0; i < n; i++) {
       float y = 0.8f * x[i]; const float a = fabsf(y);
@@ -62,6 +73,7 @@ struct Speech {
       y *= volume;
       pcm[i] = (int16_t)(y + (y < 0 ? -0.5f : 0.5f));
     }
+#endif
     if (t->stop) return false;
     const int64_t now = now_us();
     if (!t->stats.samples) t->stats.first_audio_us = now - start;
@@ -94,7 +106,7 @@ mame_tts_err_t say(Speech &s, const Sequence &q, View piece, bool english) {
   v.seed = s.o->seed + t->stats.sentences * 7919;
   Timing time;
   const int64_t wrote = t->stats.write_us;
-  const bool done = t->voice.run(t->scratch, q, v, {[](void *self, const float *x, int n) { return ((Speech *)self)->go(x, n); }, &s}, &time);
+  const bool done = t->voice.run(t->scratch, q, v, {[](void *self, const Real *x, int n) { return ((Speech *)self)->go(x, n); }, &s}, &time);
   if (t->low_memory) t->voice.release();
   t->stats.sentences++; t->stats.symbols += (uint32_t)q.ids.size();
   t->stats.encoder_us += time.encoder; t->stats.decoder_us += time.decoder; t->stats.vocoder_us += time.vocoder - (t->stats.write_us - wrote);
@@ -113,7 +125,13 @@ template <class F> mame_tts_err_t speak(mame_tts *t, const mame_tts_options_t *o
   t->stats = {};
   t->heap.peak = t->heap.now;
   Speech s{t, options, write, user, now_us()};
+#if MAME_CORES > 1
+  t->scratch.cores.start();
+#endif
   mame_tts_err_t e = body(s);
+#if MAME_CORES > 1
+  t->scratch.cores.stop();
+#endif
   if (t->heap.failed) e = MAME_TTS_ERR_MEMORY;
   else if (e == MAME_TTS_OK && !t->stats.sentences) e = MAME_TTS_ERR_EMPTY;
   t->stats.total_us = now_us() - s.start;
@@ -145,7 +163,11 @@ mame_tts_err_t mame_tts_create(const mame_tts_config_t *config, mame_tts_t **out
   if (!t) return MAME_TTS_ERR_MEMORY;
   t->heap.prefer_internal = c->internal_ram_only;
   t->heap.limit = c->memory_limit;
+#if defined(ESP_PLATFORM) && MAME_COMPACT
+  t->low_memory = true;  // little RAM: always
+#else
   t->low_memory = c->low_memory;
+#endif
   if (!c->models_in_flash && !c->internal_ram_only) {
     mame_tts_blob_t *b[] = {&copy.voice, &copy.yomi, &copy.english};
     for (int i = 0; i < 3; i++) if ((t->copies[i] = copy_to_psram(*b[i]))) b[i]->data = t->copies[i];

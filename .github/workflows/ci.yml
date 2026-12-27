@@ -18,6 +18,10 @@ jobs:
           - {name: gcc, cc: gcc, cxx: g++, sanitize: 'OFF'}
           - {name: clang, cc: clang, cxx: clang++, sanitize: 'OFF'}
           - {name: sanitizers, cc: clang, cxx: clang++, sanitize: 'ON'}
+          - {name: whole numbers, cc: gcc, cxx: g++, sanitize: 'OFF', fixed: 'ON'}
+          - {name: whole numbers with sanitizers, cc: clang, cxx: clang++, sanitize: 'ON', fixed: 'ON'}
+          - {name: compact, cc: gcc, cxx: g++, sanitize: 'OFF', compact: 'ON'}
+          - {name: compact with sanitizers, cc: clang, cxx: clang++, sanitize: 'ON', compact: 'ON'}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -37,7 +41,7 @@ jobs:
           grep -q "MAME_TTS_VERSION \"$v\"" src/mame_tts.h
           grep -q "^## $v " CHANGELOG.md
           if [ "$GITHUB_REF_TYPE" = tag ]; then test "$GITHUB_REF_NAME" = "v$v"; fi
-      - run: cmake -B build -DMAME_TTS_SANITIZE=${{ matrix.sanitize }} -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+      - run: cmake -B build -DMAME_TTS_SANITIZE=${{ matrix.sanitize }} -DMAME_TTS_FIXED=${{ matrix.fixed || 'OFF' }} -DMAME_TTS_COMPACT=${{ matrix.compact || 'OFF' }} -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
       - run: cmake --build build -j4
       - run: ctest --test-dir build -j4 --output-on-failure
 
@@ -71,6 +75,12 @@ jobs:
       matrix:
         include:
           - {example: Speak, env: s3}
+          - {example: Speak, env: esp32}
+          - {example: Speak, env: c3}
+          - {example: NoSpeaker, env: esp32}
+          - {example: NoSpeaker, env: c3}
+          - {example: SerialSpeaker, env: esp32}
+          - {example: SerialSpeaker, env: c3}
           - {example: Speak, env: p4}
           - {example: Speak, env: p4_es}
           - {example: SerialSpeaker, env: s3}
@@ -107,6 +117,8 @@ jobs:
       matrix:
         include:
           - {name: esp32s3, fqbn: 'esp32:esp32:esp32s3:PartitionScheme=huge_app,PSRAM=opi'}
+          - {name: esp32, fqbn: 'esp32:esp32:esp32:PartitionScheme=huge_app'}
+          - {name: esp32c3, fqbn: 'esp32:esp32:esp32c3:PartitionScheme=huge_app'}
           - {name: esp32p4, fqbn: 'esp32:esp32:esp32p4:PartitionScheme=huge_app,PSRAM=enabled'}
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -125,8 +137,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        example: [speak, serial_speaker, benchmark]
-        target: [esp32s3, esp32p4]
+        example: [pcm, speak, serial_speaker, benchmark]
+        target: [esp32, esp32s3, esp32c3, esp32p4]
         idf: [v5.5.7]
     runs-on: ubuntu-latest
     timeout-minutes: 40

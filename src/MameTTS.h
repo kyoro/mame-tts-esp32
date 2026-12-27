@@ -47,11 +47,12 @@ class MameTTS {
 #if defined(ESP_PLATFORM)
   /// Speaks in the background from now on. out.write(const uint8_t *, size_t) must
   /// block while it is full, like I2SClass and Serial do. channels: 1, or 2 to send every sample twice.
-  template <class Out> bool attach(Out &out, int channels = 1, int core = 1) {
+  /// On a chip that is slower than real time, prebuffer_ms is how much to collect first, see docs/arduino.md.
+  template <class Out> bool attach(Out &out, int channels = 1, int core = 1, int buffer_ms = 0, int prebuffer_ms = 0) {
     static_assert(sizeof(Out *) == sizeof(void *), "");
     out_ = &out; channels_ = channels;
     mame_tts_player_config_t c = {};
-    c.tts = tts_; c.user = this; c.write = send<Out>; c.core = core;
+    c.tts = tts_; c.user = this; c.write = send<Out>; c.core = core; c.buffer_ms = buffer_ms; c.prebuffer_ms = prebuffer_ms;
     mame_tts_player_destroy(player_); player_ = nullptr;
     return check(mame_tts_player_create(&c, &player_));
   }

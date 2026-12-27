@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "optimize.h"
+#if !MAME_COMPACT
 #include "kernels.h"
 #include <math.h>
 
@@ -185,3 +186,4 @@ MAME_HOT void normalize(const float *x, float *out, int d, const float *g, const
   else for (int j = 0; j < d; j++) out[j] = x[j] * s;
 }
 }  // namespace mame
+#endif

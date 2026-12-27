@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "optimize.h"
 #include "voice.h"
+#include "fixed.h"
 #include <algorithm>
 #include <math.h>
 #include <stdio.h>
@@ -55,10 +56,19 @@ void VoiceModel::release() { encoder_.release(); decoder_.release(); vocoder_.re
 bool VoiceModel::prepare(Scratch &s) {
   const int d = d_;
   if (!s.fit(enc_, kChunk) || !s.fit(dec_, kChunk) || !encoder_.init(enc_, kChunk) || !decoder_.init(dec_, kChunk) || !vocoder_.init()) return false;
+#if MAME_FIXED
+  // Places in Q22; for the parameters in Q18 the factors of the columns, and offsets.
+  if (d < kParams || !pending_.exact((size_t)kChunk * d) || !frames_.exact((size_t)kChunk * d) || !tables_.exact(5 * d + 2 * kParams)) return false;
+  int32_t *p = tables_.data() + d;
+  for (int i = 0; i < 4 * d; i++) *p++ = to_fixed(half_at(pos_, i), 22);
+  for (int i = 0; i < kParams; i++) *p++ = to_fixed(half_at(out_.scale, i) * half_at(std_, i), 30);
+  for (int i = 0; i < kParams; i++) *p++ = within(to_fixed(half_at(outb_, i) * half_at(std_, i) + half_at(mean_, i), 18), 1 << 29);
+#else
   if (!pending_.exact((size_t)kChunk * d) || !frames_.exact((size_t)kChunk * d) || !tables_.exact(5 * d + 3 * kParams)) return false;
   float *p = tables_.data() + d;
   for (int i = 0; i < 4 * d; i++) *p++ = half_at(pos_, i);
   for (const uint8_t *q : {outb_, std_, mean_}) for (int i = 0; i < kParams; i++) *p++ = half_at(q, i);
+#endif
   return true;
 }
 
@@ -74,25 +84,40 @@ struct VoiceModel::Run {
   size_t bend_at = 0;
 };
 
-void VoiceModel::embed(const Sequence &in, int from, int n, int voice, float *out) {
+void VoiceModel::embed(const Sequence &in, int from, int n, int voice, Real *rows) {
   const int d = d_;
-  for (int i = 0; i < n; i++, out += d) {
+#if MAME_FIXED
+  float out[kMaxInner];
+#else
+  float *out = rows;
+#endif
+  for (int i = 0; i < n; i++) {
     for (int j = 0; j < d; j++) out[j] = half_at(v1_, (size_t)voice * d + j);
     add_row(tok_, in.ids[from + i], out);
     add_row(pit_, in.pitch[from + i], out);
-    normalize(out, out, d, nullptr, nullptr);
+#if MAME_FIXED
+    normalize(out, out, d);
+    for (int j = 0; j < d; j++) *rows++ = to_fixed(out[j], 16);
+#else
+    normalize(out, out, d, nullptr, nullptr); out += d;
+#endif
   }
 }
 
-bool VoiceModel::emit(Run &r, const float *x, int n) {
-  float y[kBlock];
+bool VoiceModel::emit(Run &r, const Real *x, int n) {
+  Real y[kBlock];
   const float S = (float)(r.total * kHop);
   // sent stays exact in float up to 2^24 samples, 11 minutes in one sentence
+#if MAME_FIXED
+  // Between the first and the last symbol there is nothing to do.
+  const float t0 = (float)r.sent, t1 = t0 + (float)n;
+  if ((r.skip ? t0 >= (float)r.skip + 2 * kHop : t0 >= 2 * r.a) && (!r.all || t1 <= S - 2 * r.b)) { r.sent += n; return r.sink(x, n); }
+#endif
   for (int i = 0; i < n; i++, r.sent++) {
     const float t = (float)r.sent;
     float g = r.skip ? fade((t - (float)r.skip) / (2 * kHop)) : fade((t - r.a) / r.a);
     if (r.all) g *= fade((S - r.b - t) / r.b);
-    y[i] = x[i] * g;
+    y[i] = (Real)((float)x[i] * g);
   }
   const int64_t first = r.skip - (r.sent - n);
   if (first >= n) return true;
@@ -101,22 +126,36 @@ bool VoiceModel::emit(Run &r, const float *x, int n) {
 }
 
 /// Rows out of the decoder -> parameters -> vocoder.
-bool VoiceModel::decoded(Run &r, float *h, int n) {
+bool VoiceModel::decoded(Run &r, Real *h, int n) {
   if (!n) return true;
   const int d = d_;
-  const float *outb = tables_.data() + 5 * d, *std = outb + kParams, *mean = std + kParams;
-  for (int i = 0; i < n; i++) r.s.scale[i] = quantize(h + (size_t)i * d, r.s.q.data() + (size_t)i * d, d);
   // h is no longer needed, and a row of parameters is shorter than a row of h.
-  multiply(r.s.q.data(), r.s.scale, n, out_, r.s.tile[0], h, d, false, false);
+#if MAME_FIXED
+  const int32_t *by = tables_.data() + 5 * d;
+  r.s.product(h, n, out_, by, by + kParams, h);
+  const int stride = kParams;
+#else
+  const int stride = d;
+  const float *outb = tables_.data() + 5 * d, *std = outb + kParams, *mean = std + kParams;
+  for (int i = 0; i < n; i++) r.s.scale[i] = quantize(h + (size_t)i * d, r.s.codes() + (size_t)i * d, d);
+  multiply(r.s.codes(), r.s.scale, n, out_, r.s.weights(), h, d, false, false);
+#endif
   bool go = true;
   for (int i = 0; i < n && go; i++) {
-    float *v = h + (size_t)i * d;
+    Real *v = h + (size_t)i * stride;
+    const float mid = kMiddle[r.o.voice];
+    const bool turn = r.o.shift != 0 || r.o.range != 1 || !r.in.bend.empty();
+    auto turned = [&](float f) { return mid + (f - mid) * r.o.range + r.o.shift + (r.in.bend.empty() ? 0 : r.bends[r.bend_at++]); };
+#if MAME_FIXED
+    if (r.probe) { float f[kParams]; for (int j = 0; j < kParams; j++) f[j] = (float)v[j] * (1 / 262144.0f); r.probe->frame(r.probe->self, f); }
+    if (turn) v[0] = to_fixed(turned((float)v[0] * (1 / 262144.0f)), 18);
+#else
     for (int j = 0; j < kParams; j++) v[j] = (v[j] + outb[j]) * std[j] + mean[j];
     if (r.probe) r.probe->frame(r.probe->self, v);
-    const float mid = kMiddle[r.o.voice];
-    if (r.o.shift != 0 || r.o.range != 1 || !r.in.bend.empty()) v[0] = mid + (v[0] - mid) * r.o.range + r.o.shift + (r.in.bend.empty() ? 0 : r.bends[r.bend_at++]);
+    if (turn) v[0] = turned(v[0]);
+#endif
     const int64_t t0 = r.time ? now_us() : 0;
-    vocoder_.push(v, [&](const float *x, int m) { if (go) go = emit(r, x, m); });
+    vocoder_.push(v, [&](const Real *x, int m) { if (go) go = emit(r, x, m); });
     if (r.time) { r.time->vocoder += now_us() - t0; r.time->frames++; }
   }
   if (r.bend_at > 256) { const size_t left = r.bends.size() - r.bend_at; memmove(r.bends.data(), r.bends.data() + r.bend_at, left * sizeof(float)); r.bends.resize(left); r.bend_at = 0; }
@@ -136,8 +175,12 @@ bool VoiceModel::flush_frames(Run &r, bool end) {
 bool VoiceModel::encoded(Run &r, int n) {
   const int d = d_;
   float u[kChunk][2], T[kChunk];
-  for (int i = 0; i < n; i++) r.s.scale[i] = quantize(pending_.data() + (size_t)i * d, r.s.q.data() + (size_t)i * d, d);
-  multiply(r.s.q.data(), r.s.scale, n, dur_, r.s.tile[0], u[0], 2, false, false);
+#if MAME_FIXED
+  for (int i = 0; i < n; i++) r.s.product(pending_.data() + (size_t)i * d, dur_, u[i]);
+#else
+  for (int i = 0; i < n; i++) r.s.scale[i] = quantize(pending_.data() + (size_t)i * d, r.s.codes() + (size_t)i * d, d);
+  multiply(r.s.codes(), r.s.scale, n, dur_, r.s.weights(), u[0], 2, false, false);
+#endif
   const int first = r.seen;
   for (int i = 0; i < n; i++, r.seen++) {
     const int id = r.in.ids[r.seen];
@@ -149,18 +192,28 @@ bool VoiceModel::encoded(Run &r, int n) {
     r.b = T[i] * kHop / 4; r.total += (int64_t)T[i];
   }
   r.all = r.seen == (int)r.in.ids.size();
-  const float *pos = tables_.data() + d;
-  float *base = tables_.data();
+  const Real *pos = tables_.data() + d;
+  Real *base = tables_.data();
   for (int i = 0; i < n; i++) {
-    const float *e = pending_.data() + (size_t)i * d;
+    const Real *e = pending_.data() + (size_t)i * d;
+#if MAME_FIXED
+    for (int j = 0; j < d; j++) base[j] = e[j] + to_fixed(half_at(v2_, (size_t)r.o.voice * d + j), 16);
+#else
     for (int j = 0; j < d; j++) base[j] = e[j] + half_at(v2_, (size_t)r.o.voice * d + j);
+#endif
     const int len = (int)T[i];
     const float f2 = log1pf(T[i]) / 4;
     for (int k = 0; k < len; k++) {
       const float p = ((float)k + .5f) / T[i], f0 = p, f1 = 1 - p, f3 = (float)std::min(std::min(k, len - 1 - k), 8) / 8;
-      float *x = frames_.data() + (size_t)r.queued * d;
+      Real *x = frames_.data() + (size_t)r.queued * d;
+#if MAME_FIXED
+      const int32_t q0 = to_fixed(f0, 26), q1 = to_fixed(f1, 26), q2 = to_fixed(f2, 26), q3 = to_fixed(f3, 26);  // Q22 * Q26 / 2^32 = Q16
+      for (int j = 0; j < d; j++) x[j] = base[j] + mulh(q0, pos[j]) + mulh(q1, pos[d + j]) + mulh(q2, pos[2 * d + j]) + mulh(q3, pos[3 * d + j]);
+      normalize(x, x, d);
+#else
       for (int j = 0; j < d; j++) x[j] = base[j] + f0 * pos[j] + f1 * pos[d + j] + f2 * pos[2 * d + j] + f3 * pos[3 * d + j];
       normalize(x, x, d, nullptr, nullptr);
+#endif
       if (!r.in.bend.empty() && !r.bends.push(bent(&r.in.bend[(size_t)(first + i) * 3], p))) return false;
       if (++r.queued == kChunk && !flush_frames(r, false)) return false;
     }
@@ -171,6 +224,9 @@ bool VoiceModel::encoded(Run &r, int n) {
 bool VoiceModel::run(Scratch &s, const Sequence &in, const VoiceOptions &o, SampleSink sink, Timing *time, const Probe *probe) {
   Run r{s, in, o, sink, time, probe, 0, 0, 0, 0, 0, 0, 0, false, Vec<float>(pending_.heap())};
   encoder_.reset(); decoder_.reset();
+#if MAME_COMPACT && !MAME_FIXED
+  vocoder_.cores = &s.cores;
+#endif
   vocoder_.reset(o.voice == 0 ? 1.2f : 0, o.seed, o.fixed);
   const int N = (int)in.ids.size();
   int64_t t = time ? now_us() : 0;
@@ -188,7 +244,7 @@ bool VoiceModel::run(Scratch &s, const Sequence &in, const VoiceOptions &o, Samp
   if (!flush_frames(r, true)) return false;
   bool go = true;
   const int64_t t0 = time ? now_us() : 0;
-  vocoder_.finish([&](const float *x, int m) { if (go) go = emit(r, x, m); });
+  vocoder_.finish([&](const Real *x, int m) { if (go) go = emit(r, x, m); });
   if (time) time->vocoder += now_us() - t0;
   return go;
 }

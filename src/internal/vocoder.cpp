@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "optimize.h"
+#if !MAME_COMPACT
 #include "vocoder.h"
 #include "fastmath.h"
 #include <algorithm>
@@ -206,3 +207,4 @@ MAME_HOT void Vocoder::voiced_step(bool end, float *out) {
   if (at >= 0) { const float *n = over_ + (at & (kRing - 1)); for (int i = 0; i < 128; i++) out[i] += n[i]; }
 }
 }  // namespace mame
+#endif

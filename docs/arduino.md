@@ -1,6 +1,6 @@
 # Arduino リファレンス
 
-`MameTTS` クラスと、ボード用の補助関数の一覧です。対象はバージョン 1.0.0、ESP32-S3 と ESP32-P4 です。
+`MameTTS` クラスと、ボード用の補助関数の一覧です。対象はバージョン 1.1.0、ESP32（無印）、ESP32-S3、ESP32-C3、ESP32-P4 です。
 
 [README](../README.md) | [サンプル](../examples) | C の API は [mame_tts.h](../src/mame_tts.h)
 
@@ -15,6 +15,7 @@
 - [エラー](#エラー)
 - [音声出力の準備（MameTTS_Boards.h）](#音声出力の準備mametts_boardsh)
 - [メモリと構成を選ぶ](#メモリと構成を選ぶ)
+- [ESP32（無印）と ESP32-C3 で使う](#esp32無印と-esp32-c3-で使う)
 - [よくある困りごと](#よくある困りごと)
 
 ## 最小の例
@@ -28,7 +29,7 @@ MameTTS tts;
 
 void setup() {
   Serial.begin(115200);
-  if (!mameBeginAudio(i2s, MameBoard{4, 5, 6})) Serial.println("no audio");  // BCLK, LRCLK, DIN
+  if (!mameBeginAudio(i2s, MameBoard{4, 5, 6})) Serial.println("no audio");  // BCLK, LRCLK, DIN。無印は {26, 25, 22} など
   if (!tts.begin() || !tts.attach(i2s, 2)) { Serial.println(tts.errorName()); return; }
 
   tts.addWord("Wi-Fi", "ワ'イファイ");   // 読みを登録
@@ -61,7 +62,7 @@ void loop() {}
 | `english` | 内蔵 | 英語の読みのモデル。`{}` にすると英単語を1文字ずつ読みます |
 | `internal_ram_only` | `false` | PSRAM があっても使わない |
 | `models_in_flash` | `false` | モデルを PSRAM へ写さず、フラッシュから読む。PSRAM を約 562 KB 節約し、少し遅くなります |
-| `low_memory` | `false` | 文を読み取る間、声のバッファを手放す。最初の音が少し遅くなります |
+| `low_memory` | `false`（無印と C3 では常に有効） | 文を読み取る間、声のバッファを手放す。最初の音が少し遅くなります |
 | `memory_limit` | `0` | エンジンが確保してよいバイト数の上限。`0` は無制限 |
 
 ```cpp
@@ -70,15 +71,23 @@ c.low_memory = true;
 tts.begin(c);
 ```
 
-### `bool attach(Out &out, int channels = 1, int core = 1)`
+### `bool attach(Out &out, int channels = 1, int core = 1, int buffer_ms = 0, int prebuffer_ms = 0)`
 
 `say()` の出力先を決めます。`begin()` の後に呼びます。
 
 - `out` — `write(const uint8_t *, size_t)` を持つもの。`I2SClass` をそのまま渡せます。いっぱいの間は待つ（ブロックする）必要があります。`tts` を使う間は消さないでください
 - `channels` — `2` にすると、同じ音を左右に書きます。`mameBeginAudio()` を使うときは `2` です
-- `core` — 合成するコア。既定の `1` は `loop()` と同じコアです。`-1` で自動
+- `core` — 合成するコア。既定の `1` は `loop()` と同じコアです。`-1` で自動。コアが1つの C3 では、何を渡しても同じです
 
-約 500 ms 分のバッファと、タスク2つを作ります。
+- `buffer_ms`、`prebuffer_ms` — ためておける音の長さと、鳴らし始める前にためる長さ。`0` はチップに合わせた既定値です
+
+| 既定値 | バッファ / 鳴らす前 | バッファのRAM |
+|---|---:|---:|
+| ESP32-C3 | 1000 / 950 ms | 48 KB |
+| ESP32（無印） | 600 / 400 ms | 29 KB |
+| S3、P4 | 500 / 120 ms | 24 KB |
+
+バッファと、タスク2つを作ります。
 
 ### `void end()`
 
@@ -329,7 +338,7 @@ ES8311 の音量を変えます。0〜100、1で 0.5 dB、0 で消音です。�
 
 - 測定は「こんにちは。小さなマイコンだけで、音声を合成しています。」と同じ内容の仮名、ESP-IDF v5.5.7、3回の中央値です。「最初の音まで」は最初のサンプルが出力関数に渡るまでで、`say()` では再生用にためる分（120 ms の音ができるまで）などが加わります
 - `RAM 最大`は合成中だけの値を含みます。PSRAM があるときは、このうち内蔵RAMを使うのは待機中で約 217 KB、`low_memory` では約 90 KB です。合成中は `low_memory` でも増えます
-- ほかに、モデルの写し（PSRAM、モデルと同じ大きさ）と、`attach()` で内蔵RAM 約 16 KB と音のバッファ 24 KB（PSRAM 優先）を使います
+- ほかに、モデルの写し（PSRAM、モデルと同じ大きさ）と、`attach()` で内蔵RAM 約 16 KB と音のバッファ（S3 と P4 では 24 KB、PSRAM 優先）を使います
 - モデルをフラッシュからも減らすには、`MAME_TTS_CONFIG_DEFAULT()` を使わず、必要な関数だけを呼びます。呼ばれないモデルはリンクされません
 
 ```cpp
@@ -343,6 +352,50 @@ tts.sayKana("オ'ンドガ/アガリマ'シタ。");
 
 スケッチ全体の大きさは、[Speak](../examples/Speak) で S3 が約 1.09 MB、P4 が約 1.15 MB です（モデル、I2S、Arduino core を含む）。Partition Scheme は **Huge APP** を選びます。
 
+## ESP32（無印）と ESP32-C3 で使う
+
+1.1.0 から使えます。書き方は S3 や P4 と同じです。PSRAM は要りません。
+
+| | ESP32（無印） | ESP32-C3 |
+|---|---:|---:|
+| 1秒の音声を作る時間 | 0.92〜0.99 秒（短文 1.20 秒） | 1.47〜1.83 秒 |
+| 最初の音まで | 381〜533 ms | 623〜910 ms |
+| RAM 最大 | 189 KB | 187 KB |
+| `begin()` の後に残る内蔵RAM（合成していないとき） | 208 KB | 211 KB |
+| 同、合成中の最小 | 86 KB | 99 KB |
+
+ESP-IDF のベンチマークでの値です。Arduino の [NoSpeaker](../examples/NoSpeaker)（「こんにちは。Hello!」の 1.87 秒）では、無印で 1.13 秒、C3 で 1.78 秒でした。
+
+
+- **ボードの選択**: Arduino IDE では **ESP32 Dev Module** か **ESP32C3 Dev Module**。PlatformIO では `esp32dev` か `esp32-c3-devkitm-1`（[platformio.ini](../examples/platformio.ini) の `esp32` と `c3`）
+- **I2S のピン**: 例として、無印は `MameBoard{26, 25, 22}`、C3 は `MameBoard{4, 5, 6}`。無印の GPIO 6〜11 はフラッシュ用なので使えません。GPIO 34〜39 は入力専用です
+- **無印は2つのコアを使います。** 合成中だけ、もう1つのコアの補助タスクが、呼んだタスクと同じ優先度で計算を手伝います。止めるには `-DMAME_TTS_ONE_CORE` を `build_opt.h` か `build_flags` に書きます。約2割遅くなります
+- **メモリ**: `english` と `yomi` を外しても減るのは主にフラッシュです。Wi-Fi などより先に `begin()` を呼んでください
+- **ESP-IDF の監視タイマー**: 数秒かかる合成の間、合成するコアの待機タスクは動けません。ESP-IDF の既定（`CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU0` など）では、5秒を超えると警告が出ます。サンプルでは `CONFIG_ESP_TASK_WDT_EN=n` にしています。Arduino の C3 では、待機タスクは監視されません
+
+### 実時間に間に合わないとき
+
+1秒の音声を作るのに r 秒かかり、r が 1 より大きいときは、鳴らし始めてから少しずつ遅れ、音が途切れます。
+
+- **先に全部作ってから鳴らす**のが確実です。[`speak()`](#話す波形を受け取る) で波形をファイルに保存し、終わってから再生します。必要な容量は1秒あたり 48 KB です
+
+```cpp
+File f = LittleFS.open("/voice.pcm", "w");
+tts.speak("まもなく、三番線に電車が参ります。", [&](const int16_t *pcm, size_t n) { return f.write((const uint8_t *)pcm, n * 2) == n * 2; });
+f.close();
+
+f = LittleFS.open("/voice.pcm");                    // 24 kHz、16ビット、モノラル
+int16_t mono[256], stereo[512];
+for (size_t n; (n = f.read((uint8_t *)mono, sizeof mono) / 2) > 0;) {
+  for (size_t i = 0; i < n; i++) stereo[2 * i] = stereo[2 * i + 1] = mono[i];
+  i2s.write((const uint8_t *)stereo, n * 4);
+}
+f.close();
+```
+
+- **ためてから鳴らす**: 全体が L 秒の文なら、最初の音から約 (r - 1) × L 秒ぶんを先に作っておけば途切れません。`attach()` の `buffer_ms` と `prebuffer_ms` で、ためる量を変えられます。ただし1秒ぶんで 48 KB のRAMを使うので、足せる量は限られます
+- **短く区切る**: 文と文の間に少し間が空いてもよければ、`say()` を短い文に分けて呼びます
+
 ## よくある困りごと
 
 | 症状 | 確かめること |
@@ -351,7 +404,7 @@ tts.sayKana("オ'ンドガ/アガリマ'シタ。");
 | `out of memory` | PSRAM の設定（FNK0104B は OPI PSRAM）。PSRAM がなければ `low_memory`。Wi-Fi などを始める前に `begin()` する |
 | 音が出ない | `begin()` と `attach()` の戻り値、ピン、アンプの有効化。[NoSpeaker](../examples/NoSpeaker) で合成だけを確かめられます |
 | 音が速い・高い | I2S を 24,000 Hz で始めているか。`mameBeginAudio()` を使うときは `attach(i2s, 2)` |
-| 途切れる | `underruns` を見る。同じコアの重い処理を減らすか、`attach()` の `core` を変える |
+| 途切れる | `underruns` を見る。無印と C3 は[こちら](#実時間に間に合わないとき)。同じコアの重い処理を減らすか、`attach()` の `core` を変える |
 | `addWord()` が `busy` | 話している最中です。先に `wait()` |
 | 登録した語が効かない | 大文字と小文字、英語だけの文でないか |
 | `speak()` で再起動する | スタック不足かもしれません。`SET_LOOP_TASK_STACK_SIZE(12 * 1024);` |

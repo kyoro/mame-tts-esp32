@@ -1,10 +1,19 @@
 menu "mame-tts"
 
     config MAME_TTS_SIMD
-        bool "Use the vector instructions of the ESP32-S3 and ESP32-P4"
+        bool "Use the vector instructions of the ESP32-S3 and ESP32-P4, and the MAC unit of the ESP32"
         default y
         help
             Several times faster, with exactly the same samples. Turn it off only to
             compare, or to look for a problem.
+
+    config MAME_TTS_ONE_CORE
+        bool "Use only the core of the caller"
+        depends on IDF_TARGET_ESP32
+        default n
+        help
+            The ESP32 needs both cores to speak in real time. While it speaks, a second task
+            with the priority of the caller helps on the other core. Turn this on to keep that
+            core free; the samples are the same, and take about a sixth longer.
 
 endmenu

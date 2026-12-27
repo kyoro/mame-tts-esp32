@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define MAME_TTS_VERSION "1.0.0"
+#define MAME_TTS_VERSION "1.1.0"
 #define MAME_TTS_SAMPLE_RATE 24000
 
 typedef struct mame_tts mame_tts_t;

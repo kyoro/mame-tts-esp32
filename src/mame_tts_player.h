@@ -15,8 +15,8 @@ typedef struct {
   mame_tts_t *tts;            // used by the player only, from now on
   mame_tts_write_t write;     // plays samples, and blocks while the output is full
   void *user;                 // for write
-  int buffer_ms;              // 0: 500
-  int prebuffer_ms;           // collected before the first sample is played. 0: 120
+  int buffer_ms;              // 0: 500, ESP32 600, ESP32-C3 1000
+  int prebuffer_ms;           // collected before the first sample is played. 0: 120, ESP32 400, ESP32-C3 950
   int core;                   // of the task that makes samples, -1 for any
   int priority;               // of that task, 0: 4. The output task has one more
   int stack;                  // of that task in bytes, 0: 10240

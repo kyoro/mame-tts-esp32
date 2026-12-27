@@ -1,6 +1,6 @@
 # mame-tts-esp32
 
-ESP32-S3 と ESP32-P4 の中だけで動く、日本語・英語の音声合成ライブラリです。漢字かな交じり文をそのまま渡すと、ネットワークなしで、実時間より速く 24 kHz の音声を作ります。
+ESP32 の中だけで動く、日本語・英語の音声合成ライブラリです。漢字かな交じり文をそのまま渡すと、ネットワークなしで 24 kHz の音声を作ります。ESP32-S3 と ESP32-P4 では実時間より速く、ESP32（無印）と ESP32-C3 でも動きます（[速さの違い](#無印-esp32-と-esp32-c3-で使う)）。
 
 [English](README.en.md) | [Arduino リファレンス](docs/arduino.md) | [性能](docs/bench.md) | [しくみ](docs/architecture.md) | [移植の記録](docs/porting.md) | [クレジット](NOTICE)
 
@@ -17,7 +17,7 @@ I2SClass i2s;
 MameTTS tts;
 
 void setup() {
-  mameBeginAudio(i2s, MameBoard{4, 5, 6});   // MAX98357A などの BCLK, LRCLK, DIN
+  mameBeginAudio(i2s, MameBoard{4, 5, 6});   // MAX98357A などの BCLK, LRCLK, DIN。無印は {26, 25, 22} など
   tts.begin();
   tts.attach(i2s, 2);
   tts.say("こんにちは。豆のように小さな、音声合成です。");   // すぐに戻り、裏で話します
@@ -91,6 +91,8 @@ tts.addWord("四月一日", "ワタヌキ");      // 登録前は「シガツツ
 | **ライブラリの合計** | **709 KB** | **720 KB** |
 | Arduino のスケッチ全体（Speak） | 約 1.09 MB | 約 1.15 MB |
 
+無印は合計 717 KB（スケッチ全体で約 1.06 MB）、C3 は 743 KB です。
+
 **4 MB のフラッシュに収まります**（Partition Scheme は Huge APP）。仮名だけを話すなら、モデルは声の 202 KB だけで済みます。
 
 ### RAM
@@ -100,6 +102,7 @@ tts.addWord("四月一日", "ワタヌキ");      // 登録前は「シガツツ
 | 既定 | 269 KB | あればモデル 562 KB を写して速く読む。必須ではない |
 | 低メモリ設定 | 258 KB | 同上 |
 | 仮名だけ | 222 KB | 同上（202 KB） |
+| 無印 / C3（常に低メモリ設定） | 189 / 187 KB | 使わない |
 
 文が長くなっても、波形のためのRAMは増えません。
 
@@ -113,28 +116,65 @@ tts.addWord("四月一日", "ワタヌキ");      // 登録前は「シガツツ
 | 最初のサンプルが出るまで（日本語または英語の文） | 92〜134 ms | 158〜221 ms |
 | 同、和英の混ざった文（3回測定） | 163〜168 ms | 265〜275 ms |
 
-Arduino でもほぼ同じ速さですが、少し遅くなります。例として「こんにちは。Hello!」（1.87 秒）では、1秒あたり P4 で 0.36 秒、S3 で 0.65 秒でした。
+| | ESP32（無印）240 MHz、2コア | ESP32-C3 160 MHz |
+|---|---:|---:|
+| 1秒の音声を作る時間（3回測定） | 0.92〜0.99 秒（0.84 秒の短文は 1.20 秒） | **1.47〜1.83 秒** |
+| 最初のサンプルが出るまで | 381〜533 ms | 623〜910 ms |
+
+Arduino でもほぼ同じ速さですが、少し遅くなります。例として「こんにちは。Hello!」（1.87 秒）では、1秒あたり P4 で 0.36 秒、S3 で 0.65 秒、無印で 1.13 秒、C3 で 1.78 秒でした。
 
 ## 姉妹プロジェクトと選び方
 
-同じ作者が、小さな日本語音声合成を ESP32-S3 / P4 に移植した3部作です。使い方（`begin()`、`attach()`、`say()`）はほぼ同じなので、後から乗り換えられます。
+同じ作者が、小さな日本語音声合成を ESP32 シリーズ（無印、S3、C3、P4）に移植した3部作です。使い方（`begin()`、`attach()`、`say()`）はほぼ同じなので、後から乗り換えられます。
 
 | | [mame-tts-esp32](https://github.com/kyoro/mame-tts-esp32) 🫘 | [kome-tts-esp32](https://github.com/kyoro/kome-tts-esp32) 🍚 | [awa-tts-esp32](https://github.com/kyoro/awa-tts-esp32) 🌾 |
 |---|---|---|---|
 | ひとことで | **表現力**。声を選べて、英語も話す | **バランス**。読みは mame と同じモデルで、半分以下まで小さくできる | **最小**。空きがほとんどない機器にも入る |
 | 向いている用途 | 会話ロボット、案内端末、英語混じりの読み上げ | 自由な文章の読み上げ、家電、Wi-Fi や画面と同居する機器 | 決まった文と数字の通知、時計、センサー、既存の機器への後付け |
 | フラッシュ（S3） | 709 KB | 326〜474 KB（仮名だけなら 52 KB） | **39 KB**（仮名だけなら 23 KB） |
-| RAM 最大 | 269 KB | 89〜226 KB（仮名だけなら 59 KB） | **27 KB** |
+| フラッシュ（無印 / C3） | 717 / 743 KB | 326〜474 / 350〜506 KB（仮名だけなら 52 / 75 KB） | **39 / 46 KB**（仮名だけなら 23 / 29 KB） |
+| RAM 最大（P4、S3） | 269 KB | 89〜226 KB（仮名だけなら 59 KB） | **27 KB** |
+| RAM 最大（無印 / C3） | 187 / 182 KB | 89〜215 / 98〜179 KB（仮名だけなら 59 / 58 KB） | **26 / 26 KB** |
 | 1秒の音声を作る時間（P4 / S3） | 0.30 / 0.54 秒 | 0.25〜0.30 / 0.46〜0.53 秒 | **0.16 / 0.31 秒** |
+| 同（無印 / C3） | 0.94 / **1.47** 秒（C3 は実時間に届かない） | 0.66〜0.92 / 0.72〜1.15 秒 | **0.33 / 0.56 秒** |
 | 最初の音まで（P4 / S3） | 95 / 162 ms | 73〜100 / 128〜165 ms | **31 / 60 ms** |
+| 同（無印 / C3） | 411 / 651 ms | 283〜406 / 305〜496 ms | **65 / 133 ms** |
 | 声 | 男性2・女性2 | 女性1（大きさ3種類） | 1（作り方の違う2種類） |
 | 漢字の読みのモデル | 253 KB | 253 KB（mame と同じ） | 5.6 KB（1,050字。知らない字は飛ばす） |
 | 英語 | 英語の発音で話す | 8,898語を片仮名で読む（選択式） | 1文字ずつ、または簡単な規則で読む |
 | 移植元 | [mame-tts](https://github.com/shunmoridev/mame-tts) | [kome-tts](https://github.com/satoru-net/kome-tts) | [awa-tts](https://github.com/sizumita/awa-tts) |
 
 - **迷ったら kome-tts-esp32**。声の種類や英語の発音が要るなら mame-tts-esp32、容量が足りないか、話す文が決まっているなら awa-tts-esp32 を選んでください
+- **無印や C3 で使うなら**、awa か、`kome-min` / `kome-30k` の声を選んだ kome を勧めます。余裕を持って実時間に間に合います。mame は、無印では2つのコアを使ってぎりぎり間に合い、C3 では間に合いません
 - 数値は、同じボードと同じ文で測った、それぞれのベンチマーク（[mame](https://github.com/kyoro/mame-tts-esp32/blob/main/docs/bench.md)、[kome](https://github.com/kyoro/kome-tts-esp32/blob/main/docs/bench.md)、[awa](https://github.com/kyoro/awa-tts-esp32/blob/main/docs/bench.md)）によります。mame のフラッシュは、使わない部分をリンカーが外す前の値です。1 KB = 1,000 バイト
 - 音質の聴き比べはしていません
+
+## 無印 ESP32 と ESP32-C3 で使う
+
+バージョン 1.1.0 から、初代の ESP32（無印）と ESP32-C3 でも動きます。**4 MB のフラッシュだけの、PSRAM のない開発ボード**で足ります。声も機能も、S3 や P4 と同じです。
+
+| | ESP32（無印） | ESP32-C3 |
+|---|---|---|
+| 計算のしかた | 小数。**2つのコア**で分担 | 整数だけ（小数の計算回路がないため） |
+| 1秒の音声を作る時間 | **ほぼ実時間**。長めの文で 0.92〜0.99 秒 | **実時間に届かない**。1.47〜1.83 秒 |
+| 裏で再生（`say()`） | 1.3〜7.9 秒の文で途切れなし | 1.3 秒の文は途切れなし。4.4 秒と 7.9 秒の文では、それぞれ1回途切れた |
+| 合成中に残る内蔵RAM | 約 86 KB | 約 99 KB |
+
+- 無印では、合成中は両方のコアを使います。片方を空けたいときは `-DMAME_TTS_ONE_CORE`（ESP-IDF では menuconfig）にすると、約2割遅くなり、実時間に届かなくなります（1.09〜1.38 秒）
+- 短い声かけを返す、先に作って保存しておいて鳴らす、といった使い方なら C3 でも実用になります。**C3 で長い文をすぐに話したいなら、[kome-tts-esp32](https://github.com/kyoro/kome-tts-esp32) か [awa-tts-esp32](https://github.com/kyoro/awa-tts-esp32) を勧めます**
+
+**実時間に間に合わないときは、先に全部作ってから鳴らします。** `speak()` に渡した関数で波形をファイル（SD カードやフラッシュ）に保存し、合成が終わってから再生します。1秒の音声は 48 KB です。くわしい方法と目安は[リファレンス](docs/arduino.md#esp32無印と-esp32-c3-で使う)にあります。
+
+**スピーカーがなくても試せます。** サンプルの [NoSpeaker](examples/NoSpeaker)（Arduino）と [pcm](examples/esp_idf/pcm)（ESP-IDF）は、波形（PCM）を作って関数で受け取るところまでを行い、速さとメモリをシリアルに表示します。
+
+```sh
+PLATFORMIO_SRC_DIR=NoSpeaker pio run -d examples -e esp32 -t upload -t monitor   # C3 は -e c3
+```
+
+- **I2S のピン**: サンプルの既定は、無印が BCLK 26、LRCLK 25、DIN 22（`MameBoard{26, 25, 22}`）、C3 が 4、5、6 です。**無印の GPIO 6〜11 はフラッシュにつながっているので使えません**
+- **確かめた範囲**: 実機（ESP32 rev 3.1、ESP32-C3 rev 0.4）での合成、速さ、メモリ、波形の照合と、I2S ドライバーを通した連続再生です。**このとき、アンプやスピーカーはつないでいません**
+- Wi-Fi などと同時に動かす試験はしていません。残りのRAMが少ないので、先に `begin()` してください
+
 
 ## 用途と工夫
 
@@ -153,7 +193,8 @@ Arduino でもほぼ同じ速さですが、少し遅くなります。例とし
 - 朗読や動画のナレーションなど、自然さが第一のもの。モデルは合計 562 KB と小さく、音質と読みの正確さには限界があります
 - 人名、地名、薬の名前など、**読み間違いが許されない**案内。使う場合は `addWord()` か仮名で読みを指定し、必ず聞いて確かめてください
 - 警報など、人の安全を音声だけに頼るもの
-- S3 で、重い処理と同時に使うもの。合成中は1コアの 55〜75% ほどを使い、PSRAM ありの設定で空く内蔵RAMは約 85 KB（ベンチマーク時）です。Wi-Fi や画面と組み合わせるなら P4 のほうが余裕があります
+- C3 で、長い文をすぐに話すもの。実時間に間に合いません
+- S3 や無印で、重い処理と同時に使うもの。S3 では、合成中に1コアの 55〜75% ほどを使い、PSRAM ありの設定で空く内蔵RAMは約 85 KB（ベンチマーク時）です。Wi-Fi や画面と組み合わせるなら P4 のほうが余裕があります
 
 ### 移植で工夫したこと
 
@@ -163,6 +204,7 @@ Arduino でもほぼ同じ速さですが、少し遅くなります。例とし
 - S3 を遅くしていた主因は、行列ではなく乱数の表の参照でした。実機でのサイクル計測で見つけました
 - 上流の中間値と波形を基準に、どこで差が出るかを切り分けながら移植しました
 - 必要な行だけを残して計算するので、文が長くなっても波形用のRAMは増えません
+- 無印は積和命令と2つのコアで、小数の計算回路がない C3 は整数だけの専用の計算で動かします。S3 と P4 では、計算の中心は 1.0.0 と同じ機械語のままです
 
 ## 対応する環境
 
@@ -170,10 +212,12 @@ Arduino でもほぼ同じ速さですが、少し遅くなります。例とし
 |---|---|
 | Waveshare ESP32-P4-NANO（rev 3.2） | 実機で合成、スピーカー再生 |
 | Freenove ESP32-S3 Display 2.8" タッチ版（FNK0104B、PSRAM 8 MB） | 実機で合成、スピーカー再生 |
+| ESP32（無印）の 4 MB の開発ボード（rev 3.1） | 実機で合成と I2S の駆動。スピーカーは未接続 |
+| ESP32-C3 の 4 MB の開発ボード（rev 0.4） | 同上 |
 | ESP-IDF 5.5.7 | ビルドと実機 |
 | Arduino core 3.3（pioarduino 55.03.312-1） | ビルドと実機。内訳は[サンプル](#サンプル) |
 
-ESP32（無印）、C3、C6 などは対象外です。ESP32-S3 で PSRAM のないモジュールは、PSRAM を使わない設定で動くことまでを確認しています。
+S2、C6、H2 などは確認していません。ESP32-S3 で PSRAM のないモジュールは、PSRAM を使わない設定で動くことまでを確認しています。
 
 ## 使い方
 
@@ -182,7 +226,8 @@ ESP32（無印）、C3、C6 などは対象外です。ESP32-S3 で PSRAM のな
 [Code → Download ZIP](https://github.com/kyoro/mame-tts-esp32) を「スケッチ → ライブラリをインクルード → .ZIP形式のライブラリをインストール」で入れます。Tools で次を選んでください。
 
 - Partition Scheme: **Huge APP**（モデルを含めて約 1.1 MB になります）
-- PSRAM: ボードにあれば有効（FNK0104B は **OPI PSRAM**）
+- PSRAM: ボードにあれば有効（FNK0104B は **OPI PSRAM**）。無印と C3 では不要
+- 無印は Board を **ESP32 Dev Module**、C3 は **ESP32C3 Dev Module** に
 
 ### PlatformIO
 
@@ -198,7 +243,7 @@ lib_deps = https://github.com/kyoro/mame-tts-esp32.git
 このリポジトリのサンプルは、そのままビルドできます。
 
 ```sh
-PLATFORMIO_SRC_DIR=SerialSpeaker pio run -d examples -e s3 -t upload -t monitor   # P4 は -e p4
+PLATFORMIO_SRC_DIR=SerialSpeaker pio run -d examples -e s3 -t upload -t monitor   # P4 は -e p4、無印は -e esp32、C3 は -e c3
 ```
 
 ### ESP-IDF
@@ -235,17 +280,18 @@ mame_tts_speak(tts, "こんにちは。", NULL, play, NULL);
 | [TalkingClock](examples/TalkingClock) | 時刻を話す時計 | S3 実機 |
 | [TouchDisplay](examples/TouchDisplay) | タッチで話す顔。口パクと字幕（FNK0104B、LovyanGFX） | S3 実機（タッチ操作も確認） |
 | [WebSpeaker](examples/WebSpeaker) | ブラウザや curl から話させる | ビルドのみ |
-| [NoSpeaker](examples/NoSpeaker) | スピーカーなしで波形を受け取り、速度を測る | S3・P4 実機 |
+| [NoSpeaker](examples/NoSpeaker) | スピーカーなしで波形を受け取り、速度を測る | 4チップの実機 |
 
 <img src="docs/images/touch-display.png" alt="TouchDisplay の画面。顔、字幕、4つのボタン" width="180">
 
-「実機」は、動作ログで発話の完了まで見たことを指します。スピーカーの音をマイクで録って波形と照合したのは、P4（ESP-IDF と Arduino）と S3（ESP-IDF）です。
+「実機」は、動作ログで発話の完了まで見たことを指します。スピーカーの音をマイクで録って波形と照合したのは、P4（ESP-IDF と Arduino）と S3（ESP-IDF）です。CI では、Speak と SerialSpeaker を4チップ向けにビルドしています。
 
 | ESP-IDF | 内容 | 確認 |
 |---|---|---|
+| [pcm](examples/esp_idf/pcm) | スピーカーなしで波形を受け取る最小の例。どのチップでも | 無印・C3 実機 |
 | [speak](examples/esp_idf/speak) | C での最小の例 | P4 実機 |
-| [serial_speaker](examples/esp_idf/serial_speaker) | 声や読みをコマンドで変えられる対話式 | P4 実機、S3 はビルドのみ |
-| [benchmark](examples/esp_idf/benchmark) | docs/bench.md の測定 | S3・P4 実機 |
+| [serial_speaker](examples/esp_idf/serial_speaker) | 声や読みをコマンドで変えられる対話式 | P4 実機。無印・C3 も実機（スピーカーなし）。S3 はビルドのみ |
+| [benchmark](examples/esp_idf/benchmark) | docs/bench.md の測定 | 4チップの実機 |
 
 ## 読みとアクセントを直す
 
@@ -265,7 +311,8 @@ tts.addWord("豆音声", "マメオ'ンセー");
 
 - 読み・アクセント・音素: 18,281行を上流の JavaScript 版と比べ、9行が異なりました。差は、中間値を16ビットに丸めるために僅差の候補が入れ替わったものです
 - 音声: 上流と同じ乱数を与えて比べ、終端まで通した波形の SN 比は 26 dB 以上です。音量の正規化はしません（上流の `stream()` と同じ）
-- S3 と P4 のベクトル命令は、C 版と同じ値になることを実機で確認しています
+- S3 と P4 のベクトル命令、無印の積和命令は、C 版と同じ値になることを実機で確認しています
+- C3 の整数だけの計算は、声の高さのわずかなずれが積もるため、波形の SN 比では比べられません。周波数ごとの強さで比べると、小数の版と 30 dB 以上で一致します
 
 詳しくは [docs/architecture.md](docs/architecture.md) と [docs/testing.md](docs/testing.md)。
 

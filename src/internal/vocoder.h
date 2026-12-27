@@ -3,6 +3,10 @@
 // by a cepstral filter. The method comes from chibi-tts and tiny-voca by way of
 // mame-tts (see NOTICE). It is written here for single precision and streaming.
 #pragma once
+#include "optimize.h"
+#if MAME_COMPACT
+#include "vocoder_compact.h"
+#else
 #include "port.h"
 
 namespace mame {
@@ -54,3 +58,4 @@ class Vocoder {
   FixedNoise fixed_;
 };
 }  // namespace mame
+#endif

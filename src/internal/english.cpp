@@ -3,6 +3,7 @@
 // Each regular expression there is a loop here, in the same order.
 #include "optimize.h"
 #include "english.h"
+#include "fixed.h"
 #include <algorithm>
 #include "english_words.inc"
 
@@ -271,21 +272,45 @@ bool English::exception(int kana, const char *word, const uint8_t **pos, const u
 
 int English::classify(Scratch &s, const char *word, int kana, uint8_t *out) {
   const int len = (int)strlen(word), n = len + 2, d = spec_.d, classes = (int)labels_[kana].size();
+#if MAME_COMPACT
+  CnnStream cnn(heap_);
+  if (!s.fit(spec_, kChunk) || !cnn.init(spec_, kChunk, n)) return 0;
+#else
   if (!s.fit(spec_, kChunk, n)) return 0;
-  Vec<float> h(heap_, Mem::Fast);
+#endif
+  Vec<Real> h(heap_, Mem::Fast);
   if (!h.exact((size_t)n * d)) return 0;
   for (int i = 0; i < n; i++) {
     const char c = i && i <= len ? word[i - 1] : 0;
     const int row = !c ? 0 : c == '\'' ? 27 : c - 'a' + 1;
     const float scale = half_at(emb_.scale, row) * 0.5f;
+#if MAME_FIXED
+    float line[kMaxInner];
+    for (int j = 0; j < d; j++) { const size_t k = (size_t)row * d + j; line[j] = (float)(2 * (emb_.q[k >> 1] >> (k & 1) * 4 & 15) - 15) * scale; }
+    normalize(line, line, d);
+    for (int j = 0; j < d; j++) h[(size_t)i * d + j] = to_fixed(line[j], spec_.fraction);
+#else
     for (int j = 0; j < d; j++) { const size_t k = (size_t)row * d + j; h[(size_t)i * d + j] = (float)(2 * (emb_.q[k >> 1] >> (k & 1) * 4 & 15) - 15) * scale; }
     normalize(&h[(size_t)i * d], &h[(size_t)i * d], d, nullptr, nullptr);
+#endif
   }
+#if MAME_COMPACT
+  int done = 0;
+  for (int fed = 0; fed < n; fed += kChunk) done += cnn.push(s, &h[(size_t)fed * d], std::min(kChunk, n - fed), &h[(size_t)done * d]);
+  while (done < n) { const int m = cnn.finish(s, &h[(size_t)done * d]); if (!m) return 0; done += m; }
+  cnn.release();
+  float z[kMaxInner];
+#else
   run_whole(spec_, s, h.data(), n, kChunk);
   float *z = s.wide.data();
+#endif
   for (int i = 1; i <= len; i++) {
-    const float scale = quantize(&h[(size_t)i * d], s.q.data(), d);
-    multiply(s.q.data(), &scale, 1, o_[kana], s.tile[0], z, classes, false, false);
+#if MAME_FIXED
+    s.product(&h[(size_t)i * d], o_[kana], z);
+#else
+    const float scale = quantize(&h[(size_t)i * d], s.codes(), d);
+    multiply(s.codes(), &scale, 1, o_[kana], s.weights(), z, classes, false, false);
+#endif
     int best = 0; float top = 0;
     for (int k = 0; k < classes; k++) { const float v = z[k] + half_at(bias_[kana], k); if (!k || v > top) { top = v; best = k; } }
     out[i - 1] = (uint8_t)best;

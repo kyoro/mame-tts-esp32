@@ -6,6 +6,10 @@
 // so the integer weight 2q - (2^bits - 1) is exact. Only the activations are
 // rounded, to int16 with one scale per row.
 #pragma once
+#include "optimize.h"
+#if MAME_COMPACT
+#include "kernels_compact.h"
+#else
 #include "port.h"
 
 namespace mame {
@@ -22,7 +26,7 @@ float half(const uint8_t *p);  // little-endian float16, any alignment
 inline float half_at(const uint8_t *p, size_t i) { return half(p + 2 * i); }
 
 constexpr int kMaxInner = 352;                  // longest shared dimension of a product
-constexpr int kLanes = 8;
+constexpr int kLanes = 8, kShift = 0;
 
 /// Internal RAM for one tile of unpacked weights.
 struct alignas(16) Tile { int16_t w[kMaxInner][kLanes]; };
@@ -48,3 +52,4 @@ const char *kernel_name();
 void normalize(const float *x, float *out, int d, const float *g, const float *b);
 
 }  // namespace mame
+#endif

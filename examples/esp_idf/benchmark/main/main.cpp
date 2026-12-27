@@ -65,8 +65,10 @@ static bool dump(void *, const int16_t *pcm, size_t n) {
 
 /// The vector kernel must give exactly what the plain one gives.
 static void check_kernel() {
+#if !MAME_FIXED
   using namespace mame;
-  static int16_t a[kMaxInner + 16] __attribute__((aligned(16))), w[(kMaxInner + 8) * 8] __attribute__((aligned(16)));
+  static int16_t a0[kMaxInner + 16] __attribute__((aligned(16))), w[(kMaxInner + 8) * 8] __attribute__((aligned(16)));
+  int16_t *const a = a0 + kShift;
   uint32_t r = 1, bad = 0, t0, c = 0, v = 0;
   auto rnd = [&] { r ^= r << 13; r ^= r >> 17; r ^= r << 5; return r; };
   for (int i = 0; i < 300; i++) {
@@ -78,6 +80,7 @@ static void check_kernel() {
     if (memcmp(x, y, sizeof x) && bad++ < 2) for (int j = 0; j < 8; j++) printf("k %d lane %d: %ld, should be %ld\n", k, j, (long)y[j], (long)x[j]);
   }
   printf("kernel check: %u of 300 differ. 144 x 8 products: %u cycles, plain C %u\n", (unsigned)bad, (unsigned)v, (unsigned)c);
+#endif
 }
 
 extern "C" void app_main(void) {
@@ -87,7 +90,11 @@ extern "C" void app_main(void) {
   heap_line("at start");
   check_kernel();
   const mame_tts_config_t all = MAME_TTS_CONFIG_DEFAULT();
-  struct { const char *name; bool internal, low, flash; } modes[] = {{"default", false, false, false}, {"models read from flash", false, false, true}, {"internal RAM only, low memory", true, true, true}};
+  struct { const char *name; bool internal, low, flash; } modes[] = {{"default", false, false, false},
+#if CONFIG_SPIRAM
+      {"models read from flash", false, false, true},
+#endif
+      {"internal RAM only, low memory", true, true, true}};
   for (auto &m : modes) {
     mame_tts_config_t cfg = all; cfg.internal_ram_only = m.internal; cfg.low_memory = m.low; cfg.models_in_flash = m.flash;
     mame_tts_t *tts;
@@ -95,7 +102,7 @@ extern "C" void app_main(void) {
     printf("\n== %s: %s\n", m.name, mame_tts_error_name(e));
     if (e) continue;
     heap_line("created");
-    bench(tts, m.flash ? 3 : 10);
+    bench(tts, MAME_FIXED ? 1 : m.flash || MAME_COMPACT ? 3 : 10);  // the times hardly change
     heap_line("after");
     printf("stack left %u\n", (unsigned)uxTaskGetStackHighWaterMark(nullptr));
     if (!m.flash) for (const char *t : kTexts) {

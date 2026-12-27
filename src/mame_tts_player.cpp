@@ -15,6 +15,13 @@
 namespace {
 struct Item { char *text; bool kana; uint32_t round; mame_tts_options_t options; };
 constexpr int kQueue = 16, kBlock = 240;  // 10 ms
+#if CONFIG_IDF_TARGET_ESP32C3
+constexpr int kBufferMs = 1000, kPrebufferMs = 950;  // slower than real time: a head start
+#elif CONFIG_IDF_TARGET_ESP32
+constexpr int kBufferMs = 600, kPrebufferMs = 400;   // just faster than real time
+#else
+constexpr int kBufferMs = 500, kPrebufferMs = 120;   // longer than it takes to make the next 170 ms
+#endif
 }  // namespace
 
 struct mame_tts_player {
@@ -117,10 +124,11 @@ mame_tts_err_t mame_tts_player_create(const mame_tts_player_config_t *c, mame_tt
   auto *p = new (std::nothrow) mame_tts_player;
   if (!p) return MAME_TTS_ERR_MEMORY;
   p->c = *c;
-  if (!p->c.buffer_ms) p->c.buffer_ms = 500;
-  if (!p->c.prebuffer_ms) p->c.prebuffer_ms = 120;  // longer than it takes to make the next 170 ms
-  if (p->c.prebuffer_ms > p->c.buffer_ms / 2) p->c.prebuffer_ms = p->c.buffer_ms / 2;
+  if (!p->c.buffer_ms) p->c.buffer_ms = kBufferMs;
+  if (!p->c.prebuffer_ms) p->c.prebuffer_ms = kPrebufferMs;
+  if (p->c.prebuffer_ms > p->c.buffer_ms - 20) p->c.prebuffer_ms = p->c.buffer_ms > 40 ? p->c.buffer_ms - 20 : p->c.buffer_ms / 2;
   if (!p->c.priority) p->c.priority = 4;
+  if (p->c.core >= portNUM_PROCESSORS) p->c.core = -1;  // the ESP32-C3 has one
   if (!p->c.stack) p->c.stack = 10240;
   const size_t bytes = (size_t)p->c.buffer_ms * MAME_TTS_SAMPLE_RATE / 1000 * 2;
   p->storage = (uint8_t *)heap_caps_malloc_prefer(bytes + 1, 2, MALLOC_CAP_SPIRAM, MALLOC_CAP_8BIT);

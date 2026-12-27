@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "optimize.h"
+#if !MAME_COMPACT
 #include "cnn.h"
 #include <algorithm>
 
@@ -125,3 +126,4 @@ int CnnStream::finish(Scratch &s, float *out) {
   return 0;
 }
 }  // namespace mame
+#endif

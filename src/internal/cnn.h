@@ -2,6 +2,10 @@
 // The looped CNN shared by the three models, run a few rows at a time. The
 // result is the same however the rows are split.
 #pragma once
+#include "optimize.h"
+#if MAME_COMPACT
+#include "cnn_compact.h"
+#else
 #include "kernels.h"
 
 namespace mame {
@@ -19,6 +23,8 @@ struct CnnSpec {
 struct Scratch {
   explicit Scratch(Heap &h) : rows(h, Mem::Fast), norm(h, Mem::Fast), wide(h, Mem::Fast), q(h, Mem::Fast), tile(h, Mem::Fast), dw(h, Mem::Fast), affine(h, Mem::Fast) {}
   bool fit(const CnnSpec &s, int chunk, int whole = 0);  // grows to what s needs; whole: rows for run_whole()
+  int16_t *codes() { return q.data(); }  // activations for multiply()
+  Tile &weights() { return tile[0]; }
   Vec<float> rows, norm, wide;
   Vec<int16_t> q;
   Vec<Tile> tile;
@@ -53,3 +59,4 @@ class CnnStream {
   Vec<float> hist_;
 };
 }  // namespace mame
+#endif
