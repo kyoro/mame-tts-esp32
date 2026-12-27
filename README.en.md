@@ -28,7 +28,7 @@ void setup() {
 void loop() {}
 ```
 
-For something smaller, there is a sister project with one female voice, Japanese only, from 52 KB of flash: [kome-tts-esp32](https://github.com/kyoro/kome-tts-esp32).
+For something smaller there are two sister projects: [kome-tts-esp32](https://github.com/kyoro/kome-tts-esp32), 52 to 474 KB of flash with the same reading of kanji, and [awa-tts-esp32](https://github.com/kyoro/awa-tts-esp32), the smallest with 39 KB of flash and 27 KB of RAM. See [which one to choose](#sister-projects-and-which-one-to-choose).
 
 ## Features
 
@@ -71,6 +71,27 @@ ESP-IDF v5.5.7, no audio output; [details](docs/bench.md).
 **Not good for** a fixed set of sentences (play recordings instead), narration where natural sound comes first, names or medicines that must never be misread (give the reading yourself and listen to it), or alarms that people's safety depends on. On the ESP32-S3, speaking takes 55 to 75 % of one core and most of the internal RAM; with Wi-Fi and a display the ESP32-P4 leaves more room.
 
 **What the port took.** The first version that ran needed 1.015 of real time on the ESP32-S3, too slow. Vector code for unpacking the 4 bit weights, a table lookup in the noise generator that had cost about 1000 cycles each time, and copying the models to PSRAM brought it to 0.564. Matrix products are about 38 times as fast as in C, with exactly the same results. The [porting notes](docs/porting.md) (Japanese) tell the whole story, with the failures.
+
+## Sister projects, and which one to choose
+
+Three ports of small Japanese text to speech engines to the ESP32-S3 and ESP32-P4, by the same author. They are used in almost the same way (`begin()`, `attach()`, `say()`), so it is easy to change from one to another.
+
+| | [mame-tts-esp32](https://github.com/kyoro/mame-tts-esp32) 🫘 | [kome-tts-esp32](https://github.com/kyoro/kome-tts-esp32) 🍚 | [awa-tts-esp32](https://github.com/kyoro/awa-tts-esp32) 🌾 |
+|---|---|---|---|
+| In a word | **Expression**: several voices, real English | **Balance**: reads with the same model as mame, at less than half the size if needed | **Smallest**: fits where almost nothing is left |
+| Good for | Talking robots, information terminals, texts with English | Reading any text, appliances, devices with Wi-Fi or a display | Fixed sentences and numbers, clocks, sensors, adding a voice to an existing device |
+| Flash (S3) | 709 KB | 326 to 474 KB (52 KB for kana only) | **39 KB** (23 KB for kana only) |
+| Peak RAM | 269 KB | 89 to 226 KB (59 KB for kana only) | **27 KB** |
+| Time for 1 s of speech, P4 / S3 | 0.30 / 0.54 s | 0.25 to 0.30 / 0.46 to 0.53 s | **0.16 / 0.31 s** |
+| First sample, P4 / S3 | 95 / 162 ms | 73 to 100 / 128 to 165 ms | **31 / 60 ms** |
+| Voices | 2 male, 2 female | 1 female, in three sizes | 1, made in two ways |
+| Model that reads kanji | 253 KB | 253 KB, the same as mame | 5.6 KB, 1,050 kanji, others are skipped |
+| English | spoken as English | 8,898 words in kana (optional) | letter by letter, or by simple rules |
+| Port of | [mame-tts](https://github.com/shunmoridev/mame-tts) | [kome-tts](https://github.com/satoru-net/kome-tts) | [awa-tts](https://github.com/sizumita/awa-tts) |
+
+- **If in doubt, take kome-tts-esp32.** Take mame-tts-esp32 for a choice of voices or English pronunciation, and awa-tts-esp32 if space is short or the sentences are known in advance
+- The numbers come from the benchmarks of each project ([mame](https://github.com/kyoro/mame-tts-esp32/blob/main/docs/bench.md), [kome](https://github.com/kyoro/kome-tts-esp32/blob/main/docs/bench.md), [awa](https://github.com/kyoro/awa-tts-esp32/blob/main/docs/bench.md)), on the same boards with the same sentence. The flash size of mame was taken before the linker removes unused parts. 1 KB = 1,000 bytes
+- The voices were not compared by listening
 
 ## Install
 

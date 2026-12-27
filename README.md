@@ -28,7 +28,7 @@ void loop() {}
 
 > [mame-tts](https://github.com/shunmoridev/mame-tts)（shunmoridev さん作、Apache-2.0）を C++ に移植した**非公式の派生版**です。mame-tts、chibi-tts、その他の関係プロジェクトの作者が作成・承認・サポートするものではありません。移植版の不具合は、上流ではなくこのリポジトリの Issue へお願いします。
 
-もっと小さくしたいときは、女性の声1つ・日本語専用で、フラッシュ 52 KB から使える姉妹版 [kome-tts-esp32](https://github.com/kyoro/kome-tts-esp32) があります。
+もっと小さくしたいときは、読みの性能を保って小さくした [kome-tts-esp32](https://github.com/kyoro/kome-tts-esp32)（フラッシュ 52〜474 KB）と、最小の [awa-tts-esp32](https://github.com/kyoro/awa-tts-esp32)（フラッシュ 39 KB、RAM 27 KB）があります。[姉妹プロジェクトと選び方](#姉妹プロジェクトと選び方)で比べられます。
 
 ## 特徴
 
@@ -114,6 +114,27 @@ tts.addWord("四月一日", "ワタヌキ");      // 登録前は「シガツツ
 | 同、和英の混ざった文（3回測定） | 163〜168 ms | 265〜275 ms |
 
 Arduino でもほぼ同じ速さですが、少し遅くなります。例として「こんにちは。Hello!」（1.87 秒）では、1秒あたり P4 で 0.36 秒、S3 で 0.65 秒でした。
+
+## 姉妹プロジェクトと選び方
+
+同じ作者が、小さな日本語音声合成を ESP32-S3 / P4 に移植した3部作です。使い方（`begin()`、`attach()`、`say()`）はほぼ同じなので、後から乗り換えられます。
+
+| | [mame-tts-esp32](https://github.com/kyoro/mame-tts-esp32) 🫘 | [kome-tts-esp32](https://github.com/kyoro/kome-tts-esp32) 🍚 | [awa-tts-esp32](https://github.com/kyoro/awa-tts-esp32) 🌾 |
+|---|---|---|---|
+| ひとことで | **表現力**。声を選べて、英語も話す | **バランス**。読みは mame と同じモデルで、半分以下まで小さくできる | **最小**。空きがほとんどない機器にも入る |
+| 向いている用途 | 会話ロボット、案内端末、英語混じりの読み上げ | 自由な文章の読み上げ、家電、Wi-Fi や画面と同居する機器 | 決まった文と数字の通知、時計、センサー、既存の機器への後付け |
+| フラッシュ（S3） | 709 KB | 326〜474 KB（仮名だけなら 52 KB） | **39 KB**（仮名だけなら 23 KB） |
+| RAM 最大 | 269 KB | 89〜226 KB（仮名だけなら 59 KB） | **27 KB** |
+| 1秒の音声を作る時間（P4 / S3） | 0.30 / 0.54 秒 | 0.25〜0.30 / 0.46〜0.53 秒 | **0.16 / 0.31 秒** |
+| 最初の音まで（P4 / S3） | 95 / 162 ms | 73〜100 / 128〜165 ms | **31 / 60 ms** |
+| 声 | 男性2・女性2 | 女性1（大きさ3種類） | 1（作り方の違う2種類） |
+| 漢字の読みのモデル | 253 KB | 253 KB（mame と同じ） | 5.6 KB（1,050字。知らない字は飛ばす） |
+| 英語 | 英語の発音で話す | 8,898語を片仮名で読む（選択式） | 1文字ずつ、または簡単な規則で読む |
+| 移植元 | [mame-tts](https://github.com/shunmoridev/mame-tts) | [kome-tts](https://github.com/satoru-net/kome-tts) | [awa-tts](https://github.com/sizumita/awa-tts) |
+
+- **迷ったら kome-tts-esp32**。声の種類や英語の発音が要るなら mame-tts-esp32、容量が足りないか、話す文が決まっているなら awa-tts-esp32 を選んでください
+- 数値は、同じボードと同じ文で測った、それぞれのベンチマーク（[mame](https://github.com/kyoro/mame-tts-esp32/blob/main/docs/bench.md)、[kome](https://github.com/kyoro/kome-tts-esp32/blob/main/docs/bench.md)、[awa](https://github.com/kyoro/awa-tts-esp32/blob/main/docs/bench.md)）によります。mame のフラッシュは、使わない部分をリンカーが外す前の値です。1 KB = 1,000 バイト
+- 音質の聴き比べはしていません
 
 ## 用途と工夫
 
