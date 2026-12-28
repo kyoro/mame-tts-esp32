@@ -1,8 +1,11 @@
 # mame-tts-esp32
 
+> 🏠 [総合案内](https://github.com/kyoro/tts-esp32) ・ 🫘 **mame**（このページ） ・ 🍚 [kome](https://github.com/kyoro/kome-tts-esp32)（バランス） ・ 🌾 [awa](https://github.com/kyoro/awa-tts-esp32)（最小）<br>
+> [▶ 3つの声を聴き比べる](https://kyoro.github.io/tts-esp32/) ・ [🎛 1台で3つを試すデモ](https://github.com/kyoro/tts-esp32/blob/main/demo/README.md)
+
 ESP32 の中だけで動く、日本語・英語の音声合成ライブラリです。漢字かな交じり文をそのまま渡すと、ネットワークなしで 24 kHz の音声を作ります。ESP32-S3 と ESP32-P4 では実時間より速く、ESP32（無印）と ESP32-C3 でも動きます（[速さの違い](#無印-esp32-と-esp32-c3-で使う)）。
 
-[English](README.en.md) | [3姉妹の案内](https://github.com/kyoro/tts-esp32) | [Arduino リファレンス](docs/arduino.md) | [性能](docs/bench.md) | [しくみ](docs/architecture.md) | [移植の記録](docs/porting.md) | [クレジット](NOTICE)
+[English](README.en.md) | [Arduino リファレンス](docs/arduino.md) | [性能](docs/bench.md) | [しくみ](docs/architecture.md) | [移植の記録](docs/porting.md) | [クレジット](NOTICE)
 
 <p align="center">
   <a href="https://kyoro.github.io/mame-tts-esp32/"><img src="https://raw.githubusercontent.com/kyoro/mame-tts-esp32/media/demo.webp" alt="デモ動画：ESP32-P4 と ESP32-S3 が日本語と英語を話す様子" width="480"></a><br>
@@ -125,7 +128,9 @@ Arduino でもほぼ同じ速さですが、少し遅くなります。例とし
 
 ## 姉妹プロジェクトと選び方
 
-3姉妹の聴き比べ、チップごとの比較、1台で3つを切り替えるデモは、案内所の **[tts-esp32](https://github.com/kyoro/tts-esp32)** にまとめています。
+総合案内の **[tts-esp32](https://github.com/kyoro/tts-esp32)** に、[聴き比べ](https://kyoro.github.io/tts-esp32/)、チップごとの比較、選び方をまとめています。
+
+**ボードで試すなら、総合案内の[デモ](https://github.com/kyoro/tts-esp32/blob/main/demo/README.md)が早道です。** 3つを1つのファームウェアに入れ、画面で切り替えて話させます。シリアルに打った文も話します。Arduino 版と ESP-IDF 版があり、Freenove FNK0104B と、M5Stack Core、Core2、CoreS3、Cardputer、Tab5 に対応しています（M5Stack はビルドのみの確認です）。
 
 同じ作者が、小さな日本語音声合成を ESP32 シリーズ（無印、S3、C3、P4）に移植した3部作です。使い方（`begin()`、`attach()`、`say()`）はほぼ同じなので、後から乗り換えられます。
 
@@ -149,7 +154,7 @@ Arduino でもほぼ同じ速さですが、少し遅くなります。例とし
 - **迷ったら kome-tts-esp32**。声の種類や英語の発音が要るなら mame-tts-esp32、容量が足りないか、話す文が決まっているなら awa-tts-esp32 を選んでください
 - **無印や C3 で使うなら**、awa か、`kome-min` / `kome-30k` の声を選んだ kome を勧めます。余裕を持って実時間に間に合います。mame は、無印では2つのコアを使ってぎりぎり間に合い、C3 では間に合いません
 - 数値は、同じボードと同じ文で測った、それぞれのベンチマーク（[mame](https://github.com/kyoro/mame-tts-esp32/blob/main/docs/bench.md)、[kome](https://github.com/kyoro/kome-tts-esp32/blob/main/docs/bench.md)、[awa](https://github.com/kyoro/awa-tts-esp32/blob/main/docs/bench.md)）によります。mame のフラッシュは、使わない部分をリンカーが外す前の値です。1 KB = 1,000 バイト
-- 音質の聴き比べはしていません
+- 聴取試験による音質の評価はしていません。[聴き比べページ](https://kyoro.github.io/tts-esp32/)で、ご自身の耳で比べてください
 
 ## 無印 ESP32 と ESP32-C3 で使う
 
@@ -272,6 +277,8 @@ mame_tts_speak(tts, "こんにちは。", NULL, play, NULL);
 `mame_tts_speak()` は約 5 KB のスタックを使います。呼ぶタスクには 10 KB ほど用意してください。裏で話す場合は [`mame_tts_player.h`](src/mame_tts_player.h) を使います。`-O2`（`CONFIG_COMPILER_OPTIMIZATION_PERF`）をお勧めします。
 
 ## サンプル
+
+3姉妹を1台の画面で切り替えて試すデモは、[tts-esp32](https://github.com/kyoro/tts-esp32/blob/main/demo/README.md) にあります。
 
 | Arduino | 内容 | 確認 |
 |---|---|---|

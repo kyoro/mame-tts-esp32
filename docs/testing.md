@@ -1,5 +1,7 @@
 # Tests
 
+[← mame-tts-esp32](../README.en.md) | [Guide to all three sisters](https://github.com/kyoro/tts-esp32/blob/main/README.en.md)
+
 ```sh
 cmake -B build && cmake --build build -j && ctest --test-dir build -j8
 cmake -B build-san -DMAME_TTS_SANITIZE=ON && cmake --build build-san -j && ctest --test-dir build-san -j8

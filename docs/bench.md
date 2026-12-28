@@ -1,5 +1,7 @@
 # Performance
 
+[← mame-tts-esp32](../README.en.md) | [Guide to all three sisters](https://github.com/kyoro/tts-esp32/blob/main/README.en.md)
+
 Measured with [examples/esp_idf/benchmark](../examples/esp_idf/benchmark), ESP-IDF v5.5.7, `-O2`: the ESP32-S3 and the ESP32-P4 on 2026-12-26, before the version was set to 1.0.0, the ESP32 and the ESP32-C3 on 2026-12-27 with the code of 1.1.0. For the S3 and the P4, the inner loops of 1.1.0 are the same machine code as in 1.0.0, see [testing.md](testing.md); they were not measured again. No audio output: the samples go to a function that only computes a checksum.
 
 - **First sample**: from the call to the first call of the write function. What a speaker adds (the 120 ms the player collects, the DMA buffer, silence at the start of the speech) is not included.

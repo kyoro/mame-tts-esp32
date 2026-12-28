@@ -1,5 +1,7 @@
 # 移植の記録 — 工夫したこと、うまくいかなかったこと
 
+[← mame-tts-esp32](../README.md) | [3姉妹の総合案内](https://github.com/kyoro/tts-esp32)
+
 JavaScript の [mame-tts](https://github.com/shunmoridev/mame-tts) を ESP32-S3 / P4 に、続いて無印 ESP32 / C3 に移すまでに試したことを、測定値と一緒に残します。日付のない数値は開発中（2026-12-26）に実機またはホストで測ったものです。最終版の性能は [bench.md](bench.md) にあります。
 
 ## 進め方

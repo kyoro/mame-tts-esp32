@@ -2,7 +2,7 @@
 
 `MameTTS` クラスと、ボード用の補助関数の一覧です。対象はバージョン 1.1.0、ESP32（無印）、ESP32-S3、ESP32-C3、ESP32-P4 です。
 
-[README](../README.md) | [サンプル](../examples) | C の API は [mame_tts.h](../src/mame_tts.h)
+[← mame-tts-esp32](../README.md) | [3姉妹の総合案内](https://github.com/kyoro/tts-esp32) | [サンプル](../examples) | C の API は [mame_tts.h](../src/mame_tts.h)
 
 - [最小の例](#最小の例)
 - [準備と終了](#準備と終了)
