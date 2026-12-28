@@ -2,7 +2,7 @@
 
 Japanese and English text to speech that runs entirely on an ESP32. Give it ordinary Japanese text, kanji and numbers included, and it makes 24 kHz speech without a network: faster than real time on the ESP32-S3 and ESP32-P4, and [more slowly](#on-the-esp32-and-the-esp32-c3) on the original ESP32 and the ESP32-C3.
 
-[日本語](README.md) | [Arduino reference](docs/arduino.md) | [Performance](docs/bench.md) | [How it works](docs/architecture.md) | [Credits](NOTICE)
+[日本語](README.md) | [All three sisters](https://github.com/kyoro/tts-esp32/blob/main/README.en.md) | [Arduino reference](docs/arduino.md) | [Performance](docs/bench.md) | [How it works](docs/architecture.md) | [Credits](NOTICE)
 
 <p align="center">
   <a href="https://kyoro.github.io/mame-tts-esp32/"><img src="https://raw.githubusercontent.com/kyoro/mame-tts-esp32/media/demo.webp" alt="Demo: an ESP32-P4 and an ESP32-S3 speaking Japanese and English" width="480"></a><br>
@@ -100,6 +100,8 @@ Tested on an ESP32 rev 3.1 and an ESP32-C3 rev 0.4: speed, memory, the samples a
 
 
 ## Sister projects, and which one to choose
+
+**[tts-esp32](https://github.com/kyoro/tts-esp32/blob/main/README.en.md)** is the guide to all three: listen to them, compare them on each chip, and try the demo that switches between them.
 
 Three ports of small Japanese text to speech engines to the ESP32 family (ESP32, S3, C3, P4), by the same author. They are used in almost the same way (`begin()`, `attach()`, `say()`), so it is easy to change from one to another.
 

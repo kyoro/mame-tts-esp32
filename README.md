@@ -2,7 +2,7 @@
 
 ESP32 の中だけで動く、日本語・英語の音声合成ライブラリです。漢字かな交じり文をそのまま渡すと、ネットワークなしで 24 kHz の音声を作ります。ESP32-S3 と ESP32-P4 では実時間より速く、ESP32（無印）と ESP32-C3 でも動きます（[速さの違い](#無印-esp32-と-esp32-c3-で使う)）。
 
-[English](README.en.md) | [Arduino リファレンス](docs/arduino.md) | [性能](docs/bench.md) | [しくみ](docs/architecture.md) | [移植の記録](docs/porting.md) | [クレジット](NOTICE)
+[English](README.en.md) | [3姉妹の案内](https://github.com/kyoro/tts-esp32) | [Arduino リファレンス](docs/arduino.md) | [性能](docs/bench.md) | [しくみ](docs/architecture.md) | [移植の記録](docs/porting.md) | [クレジット](NOTICE)
 
 <p align="center">
   <a href="https://kyoro.github.io/mame-tts-esp32/"><img src="https://raw.githubusercontent.com/kyoro/mame-tts-esp32/media/demo.webp" alt="デモ動画：ESP32-P4 と ESP32-S3 が日本語と英語を話す様子" width="480"></a><br>
@@ -124,6 +124,8 @@ tts.addWord("四月一日", "ワタヌキ");      // 登録前は「シガツツ
 Arduino でもほぼ同じ速さですが、少し遅くなります。例として「こんにちは。Hello!」（1.87 秒）では、1秒あたり P4 で 0.36 秒、S3 で 0.65 秒、無印で 1.13 秒、C3 で 1.78 秒でした。
 
 ## 姉妹プロジェクトと選び方
+
+3姉妹の聴き比べ、チップごとの比較、1台で3つを切り替えるデモは、案内所の **[tts-esp32](https://github.com/kyoro/tts-esp32)** にまとめています。
 
 同じ作者が、小さな日本語音声合成を ESP32 シリーズ（無印、S3、C3、P4）に移植した3部作です。使い方（`begin()`、`attach()`、`say()`）はほぼ同じなので、後から乗り換えられます。
 
